@@ -1,0 +1,14 @@
+node_modules/
+test-results/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+观易-卦记备份*.json
+观易-*.txt
+dist/
+release/
+观易-离线体验.html
+经文校对.html
+周易校对记录-*.json

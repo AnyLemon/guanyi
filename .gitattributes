@@ -1,0 +1,5 @@
+* text=auto eol=lf
+data/source.json -text
+data/LICENSE-yijing-data.txt -text
+*.webp binary
+*.png binary
