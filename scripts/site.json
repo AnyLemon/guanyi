@@ -1,7 +1,8 @@
 {
   "static": [
     "index.html", "style.css", "seal.svg", "cash.webp", "landscape.webp",
-    "engine.js", "library.js", "records.js", "reading.js", "extras.js", "app.js"
+    "engine.js", "characters.js", "language.js", "library.js", "records.js", "notebook.js", "archive.js", "archive-view.js", "reading.js", "extras.js", "install.js", "app.js",
+    "app.webmanifest", "icon-192.png", "icon-512.png"
   ],
-  "generated": ["book.js", "LICENSE.txt", "LICENSE-yijing-data.txt"]
+  "generated": ["book.js", "sw.js", "LICENSE.txt", "LICENSE-yijing-data.txt"]
 }

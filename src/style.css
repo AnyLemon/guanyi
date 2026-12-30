@@ -26,7 +26,7 @@ button{padding:0;border:0;background:none}
 a{text-decoration:none}
 button,a{transition:color .16s,background-color .16s,box-shadow .16s,transform .16s}
 button:disabled{cursor:default;opacity:.72}
-button:not(:disabled):hover,a:hover,summary:hover{color:var(--red)}
+:where(button:not(:disabled),a,summary):hover{color:var(--red)}
 :focus-visible:not(main){outline:2px solid var(--red);outline-offset:4px}
 input{outline:0!important;border:0;min-width:0;background:transparent;flex:1;padding:0;border-radius:0}
 input::placeholder{color:#767368;opacity:1}
@@ -517,6 +517,13 @@ button.row:after{inset:0}
 .matrix :is(th,td){padding:0;font-size:.92rem;text-align:center;letter-spacing:0}
 .matrix a,.matrix th{padding:6px 0}
 .matrix a,.favorites a{display:block}
+.paper .matrix a{text-decoration:none;border-radius:4px}
+.matrix th:first-child{width:11.5%}
+.matrix thead th:first-child{white-space:nowrap}
+.matrix a:focus-visible{outline-offset:-2px}
+.favorites a{padding-block:9px}
+.favorites a+a{border-top:1px dashed var(--edge)}
+.more-read summary:hover,.mini-tools>*:hover,.choices button:hover,.toolbar button:not(:disabled):hover{color:var(--red)}
 .matrix a:hover,.relatives a:hover,.chips>*:hover{background:#99885322;color:var(--red)}
 .study>.sub,.check{margin:20px auto}
 .check input{flex:none;width:18px;height:18px}
@@ -524,18 +531,22 @@ button.row:after{inset:0}
 .draw [data-line]{display:flex;align-items:center;justify-content:space-evenly;font-size:.88rem;height:42px}
 .draw .stroke{width:50%;height:7px}
 .draw-preview{text-align:center;color:var(--red)}
-.chips [aria-pressed=true],.draw [aria-pressed=true],.star[aria-pressed=true]{color:var(--page);background:var(--red)}
+:is(.chips,.draw) button[aria-pressed=true],button.star[aria-pressed=true]{color:var(--page);background:var(--red)}
 #poster{width:100%;height:auto;margin:12px auto;display:block}
 #reflection-form :is(textarea,input){display:block;width:100%;margin:5px 0 12px;padding:8px;font:inherit;color:inherit;border:1px solid var(--edge);border-radius:5px;background:transparent;resize:vertical}
-.record .note-link{color:var(--jade);font-size:.9rem;max-width:7em;overflow-wrap:anywhere}
+.record .note-link{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:flex-start;color:var(--jade);font-size:.9rem;width:12em;overflow-wrap:anywhere}
+.record .note-link small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.record .note-link small[translate]{flex-basis:100%}
+.record .note-link:hover{color:var(--red)}
+.record .note-link span{white-space:nowrap}
 @media(max-width:600px){
  .utilities,.choices{gap:4px}
  .matrix :is(th,td){font-size:.8rem}
- .matrix th:first-child{font-size:.68rem}
+ .matrix th:first-child{font-size:.62rem}
  .study.paper{padding-inline:8px}
  .record{flex-wrap:wrap}
  .record button:first-child{flex-basis:100%;padding-bottom:0}
- .record .note-link{max-width:70%}
+ .record .note-link{flex:1;max-width:calc(100% - 60px)}
  nav{gap:3vw}
 }
 @media(max-width:400px){
@@ -563,7 +574,7 @@ button.row:after{inset:0}
  .cast .heading .icon{width:8vw}
 }
 @media screen{
- html[data-theme=dark] body[data-page]::after{background:linear-gradient(#102422c9,#10242290)}
+ html[data-theme=dark] body[data-page]::after{background:linear-gradient(#102422e0,#102422a6)}
  html[data-theme=dark] #foot{background:#13231fe0;text-shadow:none}
  html[data-theme=dark] :is(.row span:not(.stroke),.line-block h3 span,.classics,.words summary,.audit>p,#matches,.question button,.coin-wrap span,.overline,.transform,.reading h2 small,.idx,.try,.reading-help,.demo,.reader-nav [data-action=font],.example-note small,.example-note p,.search-tips,.hit-text){color:var(--gold)}
  html[data-theme=dark] input::placeholder{color:var(--sub)}
@@ -573,5 +584,43 @@ button.row:after{inset:0}
 @media screen{
  [data-theme=dark] #excerpt{background:var(--page)}
  [data-theme=dark] .filters button[aria-pressed=true]{background:#356552}
- html[data-theme=dark] body[data-page]::after{background:linear-gradient(#102422e0,#102422a6)}
+ html[data-theme=dark] #notice{background:#f2e7d2;color:#172823}
+ html[data-theme=dark] .reader-nav [aria-pressed=true]{background:#354841;color:#ffe3a3}
+ html[data-theme=dark] .paper .matched-passage{background:#32473f;box-shadow:0 0 0 9px #32473f}
+ html[data-theme=dark] #digits{color:var(--ink)}
+ html[data-theme=dark] .slots button[aria-pressed=true]{background:#41614d;color:#fff}
+ html[data-theme=dark] .row.moving span:not(.stroke){color:var(--red)}
+ html[data-theme=dark] .stage.is-moving{color:var(--red)}
 }
+.commentary p[id]{scroll-margin-top:66px}
+.large .more-read p:not(.hint){font-size:1.27rem;line-height:1.95}
+.history .basic-info{margin:6px auto 12px;font-size:.86rem}
+.history .favorites{margin-top:16px}
+.history .private-backup .backup{margin-bottom:18px}
+.history .search{margin:12px auto}
+.history .note-filters{margin:8px auto}
+#install .sub:not([hidden]){margin-bottom:12px}
+[hidden]{display:none!important}
+.history .backup{margin:14px auto}
+.history .favorites{margin-bottom:16px}
+.history .note-filters{gap:8px}
+.note-filters button{min-height:40px}
+#archive input{display:block;font:inherit;border:1px solid var(--edge);border-radius:5px;width:100%;padding:10px;margin:6px auto 12px}
+#archive input:focus-visible,#reflection-form input:focus-visible{outline:2px solid var(--jade)!important}
+#archive-status,#note-error{color:var(--red);overflow-wrap:anywhere}
+#archive-status:empty,#note-error:empty{display:none}
+#archive input[type=file]::file-selector-button{background:transparent;border:0;border-right:1px solid var(--edge);color:var(--jade);margin-right:10px;padding-right:10px;cursor:pointer}
+#reflection-form .dialog-actions{gap:6px;flex-wrap:wrap}
+#discard-note{border-top:1px solid var(--edge);margin-top:10px}
+#discard{color:var(--red)}
+@media(max-width:440px){
+ .history .note-filters{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+ .note-filters button{padding:6px 1px;font-size:.84rem}
+ .history .backup button{padding-inline:10px}
+ #reflection-form .dialog-actions button{padding-inline:6px;font-size:.91rem}
+}
+@media print{.private-backup,.note-filters,.favorites,.basic-info{display:none!important}}
+.tutor .answer{white-space:pre-wrap}
+.tutor p:empty,#pref-status:empty{display:none}
+.focus-line,.summary{text-wrap:balance}
+@media print{.tutor{display:none!important}}

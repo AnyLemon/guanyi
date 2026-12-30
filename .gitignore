@@ -12,3 +12,6 @@ release/
 观易-离线体验.html
 经文校对.html
 周易校对记录-*.json
+*.gybackup
+观易复盘-*.md
+观易-*.png

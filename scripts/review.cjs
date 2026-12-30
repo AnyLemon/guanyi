@@ -7,6 +7,8 @@ const assert = require('node:assert/strict');
 
 const path = name => resolve(__dirname, '..', name);
 require(path('dist/book.js'));
+const {traditional}=require('../src/characters.js');
+const {commentaries}=require('../src/library.js');
 const source = JSON.parse(readFileSync(path('data/source.json'), 'utf8'));
 const license = ['LICENSE.txt','LICENSE-yijing-data.txt'].map(name=>readFileSync(path('dist/'+name), 'utf8')).join('\n\n');
 const escape = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;')
@@ -40,19 +42,19 @@ const rows = [];
 let revisions = 0;
 function entry(g, position, before, { label, text, guide }) {
   const key = `${g.id}.${position}`;
-  assert.ok(label && text && guide && (position === 7 ? before === null : before), key);
+  assert.ok(label && text && guide && (position === 7 || position==='xiang-6' ? before === null : before), key);
   const added = before === null;
   const changed = before !== text;
   if (changed && !added) revisions++;
   const [old, current] = changed && !added ? compare(before, text) : ['', escape(text)];
   const version = createHash('sha256').update(JSON.stringify([before,text,guide,g.question])).digest('hex').slice(0,16);
   rows.push({key, id:g.id, name:g.name, fullName:g.fullName, keyword:g.keyword, question:g.question,
-    label, before, text, guide, version});
+    category:typeof position==='number'?'original':'commentary',label, before, text, traditional:traditional(text), guide, version});
   const title = escape(`${g.name}卦${label}`);
   return `<article data-key="${key}">
     <h3>${escape(label)}${changed ? `<small>${added ? '补录' : '有改动'}</small>` : ''}</h3>
     <div class="verse">${old ? `<div class="before"><i>底本</i>${old}</div>` : ''}
-      <div>${old ? '<i>订正</i>' : ''}${current}</div></div>
+      <div>${old ? '<i>订正</i>' : ''}${current}</div><div class="hant" lang="zh-Hant" hidden><i>繁体</i>${escape(traditional(text))}</div></div>
     <div class="guide">${escape(guide)}</div>
     <div class="review">
       <select aria-label="${title}校对状态"><option value="open">未校对</option><option value="pass">已核对</option><option value="flag">待复查</option></select>
@@ -72,15 +74,32 @@ const sections = book.map((g,i) => {
     ...g.lines.map((line,j) => entry(g,j+1,src.yaoCi[j].content.split('象曰')[0].trim(),line))
   ];
   if (g.special) items.push(entry(g,7,null,g.special));
+  for(const part of commentaries(g)){
+    let before,guide;
+    if(part.index==='tuan'){
+      before=src.tuanZhuan.replace(/\s/g,'');
+      guide='卦辞　'+g.judgment;
+    }else if(part.index==='image'){
+      before=src.xiangZhuan.replace(/\s/g,'');
+      guide='上卦　'+g.upper+'　下卦　'+g.lower;
+    }else{
+      const j=Number(part.index.split('-')[1]);
+      before=j===6?null:src.yaoCi[j].content.split('象曰：')[1].trim();
+      guide=(j===6?g.special:g.lines[j]).text;
+    }
+    items.push(entry(g,part.index,before,{...part,guide}));
+  }
   return `<section data-id="${g.id}">
     <header><h2><span>第 ${g.id} 卦</span>${escape(g.fullName)}</h2>
       <p><b>自问</b>${escape(g.question)}</p></header>
-    <div class="headings"><span>篇目</span><span>经文</span><span>白话导读</span><span>校对记录</span></div>
+    <div class="headings"><span>篇目</span><span>经传原文</span><span>白话导读或对照</span><span>校对记录</span></div>
     ${items.join('\n')}
   </section>`;
 }).join('\n');
-assert.equal(rows.length,450);
-assert.equal(new Set(rows.map(x=>x.key)).size,450);
+assert.equal(rows.filter(r=>r.category==='original').length,450);
+assert.equal(rows.filter(r=>r.category==='commentary').length,514);
+assert.equal(new Set(rows.map(x=>x.key)).size,rows.length);
+const additions=rows.filter(row=>row.before===null).length;
 const menu = book.map(g=>`<option value="${g.id}">${String(g.id).padStart(2,'0')}　${escape(g.fullName)}</option>`).join('\n');
 
 function startReview(rows) {
@@ -113,15 +132,17 @@ function startReview(rows) {
     const needle = $('keyword').value.trim().toLowerCase();
     const chapter = $('chapter').value;
     const state = $('status').value;
+    const category=$('category').value;
     let count = 0;
     for (const group of groups) {
       let visible = 0;
       for (const node of group.querySelectorAll('article')) {
         const r = byId[node.dataset.key];
         node.hidden = (!!chapter && chapter !== group.dataset.id)
+          || (!!category && category!==r.category)
           || ($('only').checked && r.before === r.text)
           || (!!state && state !== status(r))
-          || ![r.name, r.fullName, r.keyword, r.question, r.label, r.before, r.text, r.guide]
+          || ![r.name, r.fullName, r.keyword, r.question, r.label, r.before, r.text, r.traditional, r.guide]
             .some(s => s?.toLowerCase().includes(needle));
         if (!node.hidden) visible++;
       }
@@ -161,9 +182,12 @@ function startReview(rows) {
     if (window.scrollY > $('masthead').offsetHeight) window.scrollTo(0, $('masthead').offsetHeight);
   }
   $('keyword').oninput = refilter;
-  for (const id of ['chapter', 'status', 'only']) $(id).onchange = refilter;
+  for (const id of ['chapter','category','status','only']) $(id).onchange = refilter;
+  $('show-hant').onchange=()=>{
+    for(const el of document.querySelectorAll('.hant')) el.hidden=!$('show-hant').checked;
+  };
   $('clear').onclick = () => {
-    for (const id of ['keyword','chapter','status']) $(id).value = '';
+    for (const id of ['keyword','chapter','category','status']) $(id).value = '';
     $('only').checked = false;
     refilter();
   };
@@ -265,27 +289,29 @@ article{grid-template-columns:58px minmax(0,1fr);gap:8px 10px;padding:16px 0}
 <body>
 <div id="masthead">
   <div><h1><em>周易</em>经文校对</h1>
-    <p>64 条卦辞、384 条爻辞、乾坤附辞 2 条。白话导读和自问句为现代撰写。</p>
+    <p>450 段经文，514 段彖传与象传。繁体按项目字形表显示。</p>
   </div>
-  <div class="actions"><strong id="counts"></strong><progress id="progress" value="0" max="450" aria-label="已核对进度"></progress>
-    <button id="export" title="导出全部 450 条经文、导读、状态与批注">导出全书记录 JSON</button></div>
+  <div class="actions"><strong id="counts"></strong><progress id="progress" value="0" max="${rows.length}" aria-label="已核对进度"></progress>
+    <button id="export" title="导出全部经传、导读、状态与批注">导出全书记录 JSON</button></div>
 </div>
 <nav aria-label="筛选经文"><div class="tools">
   <select id="chapter" aria-label="选择卦"><option value="">全部六十四卦</option>${menu}</select>
+  <select id="category" aria-label="篇目"><option value="">经传全部</option><option value="original">经文</option><option value="commentary">传文</option></select>
   <input id="keyword" type="search" aria-label="搜索关键词" placeholder="搜卦名、爻名、经文、导读或自问">
   <select id="status" aria-label="按校对状态筛选"><option value="">全部状态</option><option value="open">未校对</option><option value="flag">待复查</option><option value="pass">已核对</option></select>
   <label><input id="only" type="checkbox">仅看改动</label>
+  <label><input id="show-hant" type="checkbox">繁体对照</label>
   <button id="clear">重置筛选</button><span id="shown" aria-live="polite"></span>
 </div></nav>
 <main>
-  <div class="meta"><p>共订正 ${revisions} 条，含断句与字形调整。<del>红色删除线</del>标出底本删去的字，<ins>绿色下划线</ins>标出新增的字。“仅看改动”含底本未收的用九、用六。</p>
+  <div class="meta"><p>展示稿与底本有 ${revisions} 处不同，含断句、分段和字形调整。<del>红色删除线</del>标出底本删去的字，<ins>绿色下划线</ins>标出新增的字。“仅看改动”含底本未收的用九、用六及对应小象。</p>
   <p id="save" role="status">状态和批注保存在当前浏览器。换设备、移动文件或清理浏览数据前，请导出留存。</p></div>
   <p id="empty" hidden>没有符合条件的经文，请换个词或重置筛选。</p>
   ${sections}
 </main>
-<footer>数据底本来自 yijing-data。此页按卦辞和爻辞比对，未收《象传》。
+<footer>数据底本来自 yijing-data。含卦辞、爻辞、彖传和象传。出处和选字请参阅仓库中的《数据与校订说明》。
 <pre lang="en">${escape(license)}</pre></footer>
 <script>(${startReview.toString()})(${JSON.stringify(rows).replaceAll('<','\\u003c')});</script>
 </body></html>`;
 writeFileSync(path('经文校对.html'), html, 'utf8');
-console.log(`已生成经文校对页，共 ${rows.length} 条，订正 ${revisions} 条、补录 2 条。`);
+console.log(`已生成经文校对页，共 ${rows.length} 条，差异 ${revisions} 条、补录 ${additions} 条。`);

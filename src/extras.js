@@ -1,6 +1,6 @@
 'use strict';
 // Optional views. Questions and private notes never enter the poster renderer.
-function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journal,read,displayRecords}) {
+function createExtras({$,local,showDialog,notice,escape,graph,bar,download,notebook,read,displayRecords}) {
   const modal = $('#modal');
   const order = [...'乾兑离震巽坎艮坤'];
   const symbols = [...'天泽火雷风水山地'];
@@ -12,10 +12,15 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journ
       if(value===null) local.removeItem('guanyi.'+key);
       else local.setItem('guanyi.'+key,value);
       return true;
-    } catch {notice('本机存储不可用或空间不足，未能保存。');return false}
+    } catch {storageWarning();return false}
   };
+  function storageWarning(){
+    const message='本机存储不可用或空间不足，未能保存。';
+    if(modal.open && $('#pref-status')) $('#pref-status').textContent=message;
+    else notice(message);
+  }
   const media = matchMedia('(prefers-color-scheme: dark)');
-  let theme = get('theme') || 'system', sound = get('sound')==='on', audio;
+  let theme = ['light','dark'].includes(get('theme')) ? get('theme') : 'system', sound = get('sound')==='on', audio;
   function paint(){
     document.documentElement.dataset.theme=(theme==='dark'||(theme==='system' && media.matches))?'dark':'light';
     $('meta[name=theme-color]').content=document.documentElement.dataset.theme==='dark'?'#182322':'#fbf2e1';
@@ -24,8 +29,14 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journ
   media.addEventListener?.('change',paint);
   function settings(){
     showDialog('外观与声音',`<p>主题</p><div class="chips">${[['system','跟随系统'],['light','宣纸'],['dark','夜墨']].map(([k,v])=>`<button data-action="palette" data-value="${k}" aria-pressed="${k===theme}">${v}</button>`).join('')}</div>
+    <p>显示字形</p>
+    <div class="chips" role="group" aria-label="显示字形" translate="no">
+      <button data-action="script" data-value="hans" aria-pressed="${!YiLanguage.isTraditional()}">简体</button>
+      <button data-action="script" data-value="hant" aria-pressed="${YiLanguage.isTraditional()}">繁體</button>
+    </div>
     <label class="check"><input id="coin-sound" type="checkbox" ${sound?'checked':''}>掷币音效</label>
-    <p class="hint">偏好只保存在本机。声音默认关闭。</p><button class="primary" data-action="close">完成</button>`);
+    <p class="hint">偏好只保存在本机。声音默认关闭。</p><p id="pref-status" role="status"></p><div id="install-slot"></div><button class="primary" data-action="close">完成</button>`);
+    window.GuanyiInstall?.render();
     $('#coin-sound').onchange=e=>{
       sound=e.target.checked;
       put('sound',sound?'on':'off');
@@ -83,16 +94,17 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journ
       ${reading?.next?`<p>从“${g.keyword}”到“${reading.next.keyword}”<br>${reading.next.focus}</p>`:''}
       <div class="relatives">${relatives.map((h,i)=>`<a href="#book/${h.id}"><span>${['互','错','综'][i]}卦</span>${graph(h)}<b>${h.fullName}</b><small>${h.keyword}</small></a>`).join('')}</div>
       <p class="hint">互卦取二、三、四爻作下卦，三、四、五爻作上卦。错卦将阴阳全部翻转，综卦把六爻顺序倒过来。点卦名可对照原文。</p></details>
-      ${selection?`<details class="more-read selection"><summary>传统取辞参考 · ${reading.moving.length} 爻动</summary><h3>${selection[0]}</h3>${selection.slice(1).map(t=>`<p>${t}</p>`).join('')}<p class="hint">参考《易学启蒙》变占法简化整理，三爻变时并读两卦，不分主次。下文仍完整列出本卦动爻。</p></details>`:''}
+      ${selection?`<details class="more-read selection"><summary>传统取辞参考 · ${reading.moving.length} 爻动</summary><h3>${selection[0]}</h3>${selection.slice(1).map(t=>`<p>${t}</p>`).join('')}<p class="hint">参考《易学启蒙》变占法简化整理，三爻变时并读两卦，不分主次。${reading.moving.length?'下文仍完整列出本卦动爻。':''}</p></details>`:''}
       <details class="more-read commentary"><summary>读《${g.name}》彖传与象传</summary>
-        <h3>彖传</h3><p>${g.tuan}</p><h3>大象传</h3><p>${g.image}</p><h3>小象传</h3>
-        ${g.lines.map(l=>`<p><b>${l.label}</b>　${l.image}</p>`).join('')}
+        ${YiLibrary.commentaries(g).map(({index,label,text},i)=>
+          (i<3?'<h3>'+['彖传','大象传','小象传'][i]+'</h3>':'')+
+          `<p tabindex="-1" id="${index}">${i<2?'':'<b>'+label.slice(-2)+'</b>　'}${text}</p>`).join('')}
         <p class="hint">彖传谈全卦，大象取上下卦之象，小象逐爻解说。经文与传文分列，个别异文保留底本写法。</p></details>`;
   }
   function matrix(){
     const header=(name,dir)=>`<th scope="${dir}">${name}<small>${symbol(name)}</small></th>`;
     const date=new Date(), day=Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000);
-    const today=Book[day%64];
+    const today=Book[(day%64+64)%64];
     return `<section class="paper study"><div class="toolbar"><a href="#library">返回卦库</a><a href="#book/${today.id}">每日一卦 · ${today.fullName}</a></div>
       <h1>六十四卦速查</h1><p class="hint">先找左边的下卦，再找上边的上卦。点交叉处读原文。</p>
       <table class="matrix"><thead><tr><th>下＼上</th>${order.map(n=>header(n,'col')).join('')}</tr></thead><tbody>
@@ -102,9 +114,10 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journ
       </section>`;
   }
   function quiz(){
-    const sample=()=>Book[Math.floor(Math.random()*64)], item=sample(), answers=new Set([item]);
-    while(answers.size<4) answers.add(sample());
-    showDialog('看图认卦',`<div class="quiz">${graph(item)}<p>上${item.upper}下${item.lower}，是哪一卦？</p><div class="chips">${[...answers].sort((a,b)=>a.id-b.id).map(g=>`<button data-answer="${g.id}">${g.name}</button>`).join('')}</div><p role="status" id="answer"></p><button class="sub" id="again">下一题</button></div>`);
+    const pool=Book.slice(), answers=[];
+    while(answers.length<4) answers.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+    const item=answers[0];
+    showDialog('看图认卦',`<div class="quiz">${graph(item,[],false,true)}<p>上${item.upper}下${item.lower}，是哪一卦？</p><div class="chips">${[...answers].sort((a,b)=>a.id-b.id).map(g=>`<button data-answer="${g.id}">${g.name}</button>`).join('')}</div><p role="status" id="answer"></p><button class="sub" id="again">下一题</button></div>`);
     $('.quiz .chips').onclick=e=>{
       const answer=e.target.dataset.answer;if(!answer)return;
       $('#answer').textContent=Number(answer)===item.id?'答对了！'+item.fullName+' · '+item.keyword:'再看一下。上卦为'+symbol(item.upper)+'，下卦为'+symbol(item.lower)+'。';
@@ -122,7 +135,7 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journ
       for(const [s,size,color] of [[label,32,red],[text,46,ink],[hint,36,muted]]){
         c.font=size+'px '+serif;
         let line='';
-        for(const ch of s){
+        for(const ch of YiLanguage.render(s)){
           if(c.measureText(line+ch).width>838&&!/[。？！、，；]/.test(ch)){lines.push([line,size,color,y]);y+=size*1.55;line=''}
           line+=ch;
         }
@@ -140,7 +153,7 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journ
     c.strokeStyle='#b8a27b';c.lineWidth=2;
     for(const m of [36,46])c.strokeRect(m,m,1080-2*m,canvas.height-2*m);
     function print(s,x,y,size,color,align='center'){
-      c.textAlign=align;c.font=size+'px '+serif;c.fillStyle=color;c.fillText(s,x,y);
+      c.textAlign=align;c.font=size+'px '+serif;c.fillStyle=color;c.fillText(YiLanguage.render(s),x,y);
     }
     print('观 易   ·   周 易 研 读',540,132,41,red);
     function figure(g,x,marks){
@@ -158,7 +171,7 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journ
     print('观易  ·  经文数据 yijing-data © 2026 guan (MIT)',540,y+24,25,muted);
     print('github.com/AnyLemon/guanyi  ·  白话由 AI 辅助整理',540,y+67,24,muted);
     $('#png').onclick=()=>{
-      const a=document.createElement('a');a.download='观易-'+base.name+'.png';a.href=canvas.toDataURL();a.click();
+      const a=document.createElement('a');a.download=YiLanguage.render('观易-'+base.name+'.png');a.href=canvas.toDataURL();a.click();
     };
   }
   const starred=key=>get('star.'+key)==='1';
@@ -172,34 +185,64 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journ
     }
     return `<details class="more-read favorites"><summary>经文收藏 · ${links.length}</summary>${links.join('')||'<p>在卦库打开一卦，点卦辞或爻辞旁的“收藏”。</p>'}</details>`;
   }
-  const noteKey=id=>'reflection.'+id;
-  function note(id){
-    let obj;
-    try{obj=JSON.parse(get(noteKey(id)))}catch{}
-    return Object.fromEntries(['idea','tags','date','review'].map(k=>[k,typeof obj?.[k]==='string'?obj[k]:'']));
+  let pendingDraft;
+  function keepDraft(){
+    if(!pendingDraft || !modal.open || !pendingDraft.form.isConnected || !pendingDraft.dirty())return false;
+    pendingDraft.ask();
+    return true;
   }
   function editNote(id){
-    const n=note(id), code=id.split('-')[1];
+    let original,n;
+    try {
+      original=notebook.raw(id);
+      n=YiNotebook.decode(original);
+    } catch(err) {notice(err.message);return;}
+    const code=id.split('-')[1];
     const name=read(Yi.parse(code)).base.fullName;
-    showDialog('复盘 · '+name,`<form id="reflection-form">
+    showDialog('复盘 · '+name,`<form id="reflection-form" autocomplete="off">
     <p class="hint">手写内容只在此浏览器明文保存，普通卦记备份不含笔记。删除卦记会同时删除笔记。</p>
     <label>当时的理解<textarea name="idea" rows="3" maxlength="1600">${escape(n.idea)}</textarea></label>
     <label>标签<input name="tags" maxlength="60" placeholder="如 工作、读书" value="${escape(n.tags)}"></label>
-    <label>计划复盘日期<input name="date" type="date" value="${escape(n.date)}"></label>
+    <label>计划复盘日期<input name="date" type="date" min="0001-01-01" max="9999-12-31" value="${escape(n.date)}"></label>
     <label>后来的进展<textarea name="review" rows="3" maxlength="1600">${escape(n.review)}</textarea></label>
-    <div class="dialog-actions"><button type="button" id="markdown">导出 Markdown</button><button class="primary">保存笔记</button></div><p id="note-error" role="alert"></p></form>`);
+    <div class="dialog-actions"><button type="button" id="markdown">导出 Markdown</button><button class="primary">保存笔记</button></div><p id="note-error" role="alert"></p>
+    <div id="discard-note" hidden><p>有尚未保存的修改，关闭会丢弃这份草稿。</p>
+    <div class="dialog-actions"><button type="button" id="keep-editing">继续编辑</button><button type="button" id="discard">放弃修改</button></div></div></form>`);
     const form=$('#reflection-form');
     const fields=()=>Object.fromEntries(new FormData(form));
+    const baseline=JSON.stringify(fields());
+    const dirty=()=>baseline!==JSON.stringify(fields());
+    const discard=$('#discard-note');
+    const ask=()=>{
+      discard.hidden=false;
+      $('#keep-editing').focus();
+    };
+    pendingDraft={form,dirty,ask};
+    const confirmClose=e=>{
+      if(keepDraft()){e.preventDefault();e.stopPropagation();}
+    };
+    modal.querySelector('.dismiss').onclick=confirmClose;
+    modal.oncancel=confirmClose;
+    $('#keep-editing').onclick=()=>{discard.hidden=true;form.elements.idea.focus()};
+    $('#discard').onclick=()=>modal.close();
+    const warn=e=>{ if(modal.open && form.isConnected && dirty()){e.preventDefault();e.returnValue=true;} };
+    window.addEventListener('beforeunload',warn);
+    modal.addEventListener('close',()=>{
+      window.removeEventListener('beforeunload',warn);
+      if(pendingDraft?.form===form) pendingDraft=null;
+      if (modal.oncancel===confirmClose) modal.oncancel=null;
+      form.remove();
+    },{once:true});
     $('#markdown').onclick=()=>{
       const {idea,tags,date,review}=fields();
       const safe=v=>v.replace(/[\\<>&\[\]()*_#\x60!]/g,'\\$&');
-      download(`# ${name} · ${code}\n\n标签　${safe(tags)}\n\n## 当时的理解\n\n${safe(idea)}\n\n## 复盘 ${date}\n\n${safe(review)}\n`,'text/markdown;charset=utf-8','观易复盘-'+id+'.md');
+      const label=YiLanguage.render;
+      download(`# ${label(name)} · ${code}\n\n${label('标签')}　${safe(tags)}\n\n## ${label('当时的理解')}\n\n${safe(idea)}\n\n## ${label('复盘')} ${date}\n\n${safe(review)}\n`,'text/markdown;charset=utf-8',YiLanguage.render('观易复盘-'+id+'.md'));
     };
     form.onsubmit=e=>{
       e.preventDefault();const data=fields();
       try{
-        if(!journal.hasId(id))throw Error('这条卦记已被删除。');
-        if(!put(noteKey(id),Object.values(data).some(v=>v.trim())?JSON.stringify(data):null))throw Error('存储不可用，请先导出笔记。');
+        notebook.save(id,data,original);
         modal.close();displayRecords();notice('已更新本机笔记。');
       }catch(err){$('#note-error').textContent=err.message}
     };
@@ -207,6 +250,9 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journ
   function handle(action,value,btn){
     switch(action){
       case 'settings':settings();break;
+      case 'script':
+        if (!YiLanguage.choose(value==='hant')) storageWarning();
+        modal.querySelectorAll('[data-action="script"]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));break;
       case 'palette':
         theme=value;put('theme',theme);paint();
         modal.querySelectorAll('[data-action="palette"]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));break;
@@ -219,5 +265,5 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,journ
         }break;
     }
   }
-  return {ring,handle,drawing,extraReading,matrix,poster,star,favorites,note,forget:id=>put(noteKey(id),null)};
+  return {ring,handle,keepDraft,drawing,extraReading,matrix,poster,star,favorites};
 }

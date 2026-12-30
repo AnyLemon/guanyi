@@ -36,3 +36,25 @@ test('静态站点清单与入口引用一致，单文件已内嵌脚本、图�
     assert.ok(entry.includes(read('src/'+name).toString('base64')),name);
   }
 });
+
+test('只有网站注册离线服务，安装清单使用相对路径，缓存只收录发布资源',()=>{
+  const html=read('dist/index.html').toString();
+  assert.match(html,/rel="manifest" href="app.webmanifest"/);
+  assert.doesNotMatch(entry,/serviceWorker\.register|rel="manifest"|apple-touch-icon|beforeinstallprompt/);
+  const manifest=JSON.parse(read('dist/app.webmanifest'));
+  assert.equal(manifest.start_url,'./');
+  assert.equal(manifest.scope,'./');
+  for(const size of [192,512]){
+    const icon=manifest.icons.find(i=>i.sizes===size+'x'+size && i.purpose==='any');
+    assert.ok(icon);
+    const data=read('dist/'+icon.src);
+    assert.equal(data.readUInt32BE(16),size);
+    assert.equal(data.readUInt32BE(20),size);
+  }
+  const worker=read('dist/sw.js').toString();
+  assert.doesNotMatch(worker,/__GUANYI_/);
+  for(const name of [...site.static,...site.generated].filter(n=>n!=='sw.js')){
+    const hash='sha256-'+createHash('sha256').update(read('dist/'+name)).digest('base64');
+    assert.ok(worker.includes(JSON.stringify([name,hash])),name);
+  }
+});

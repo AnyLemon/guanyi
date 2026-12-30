@@ -10,7 +10,7 @@ const base=resolve(__dirname,'..');
 const site=resolve(base,process.argv[2] || 'dist');
 const offline=pathToFileURL(resolve(base,process.argv[3] || '观易-离线体验.html')).href;
 const files=new Map(readdirSync(site).map(name=>['/guanyi/'+name,readFileSync(resolve(site,name))]));
-const media={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webp':'image/webp','.svg':'image/svg+xml','.txt':'text/plain'};
+const media={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json','.webp':'image/webp','.svg':'image/svg+xml','.txt':'text/plain'};
 const server=createServer((req,res)=>{
   const key=req.url==='/guanyi/'?'/guanyi/index.html':req.url;
   if(!files.has(key)) return res.writeHead(404).end();

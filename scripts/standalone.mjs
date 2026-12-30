@@ -6,11 +6,13 @@ const string = name => get(name).toString('utf8');
 const source = name => get(name).toString('base64');
 const style = string('style.css').replace(/url\((landscape.webp|cash.webp)\)/g,
   (_,name) => 'url(data:image/webp;base64,' + source(name) + ')');
-const js = ['engine.js','book.js','library.js','records.js','reading.js','extras.js','app.js'].map(name => string(name)).join('\n')
+const scripts = [...string('index.html').matchAll(/<script defer src="([\w.-]+\.js)"><\/script>/g)];
+const js = scripts.filter(([,name])=>name!=='install.js').map(([,name]) => string(name)).join('\n')
   .replace(/href="(LICENSE(?:-yijing-data)?\.txt)" target="_blank" rel="noreferrer"/g,
     (_,name) => 'href="data:text/plain;base64,' + source(name) + '" download="' + name + '"');
 const notices = [string('LICENSE.txt'),string('LICENSE-yijing-data.txt')].join('\n\n');
 const page = string('index.html').replace('</head>', () => '<!--\n' + notices + '\n-->\n</head>')
+  .replace(/\s*<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g,'')
   .replace('<link rel="stylesheet" href="style.css">', () => '<style>\n' + style + '\n</style>')
   .replace('href="seal.svg"', 'href="data:image/svg+xml;base64,'+source('seal.svg')+'"')
   .replace(/\s*<script defer src="[^"]+"><\/script>/g,'')

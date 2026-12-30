@@ -17,7 +17,10 @@
     const {base,next} = read(Yi.parse(code));
     return [base,next].filter(Boolean).flatMap(g => [g.fullName, g.name, YiLibrary.pinyin(g.id), YiLibrary.pinyin(g.id).normalize('NFD').replace(/\p{M}/gu,'')]);
   });
-  const extras=createExtras({$,local,showDialog,notice,escape,graph,bar,download,journal,read,displayRecords});
+  const notebook=YiNotebook.create(local,journal);
+  const archiveView=createArchiveView({$,local,journal,showDialog,notice,download,refresh:resetRecords});
+  let pendingRemoval, noteFilter='all';
+  const extras=createExtras({$,local,showDialog,notice,escape,graph,bar,download,notebook,read,displayRecords});
   let values = [], coins = [2,3,2], question = '', saved = '', busy = false, timer;
   let mode = '投掷', query = '', filter = '全部', upper = '', lower = '', libraryScroll = 0, previousPage = '';
   let topic = 'general', bookTopic = 'general', historyQuery = '', visibleRecords = 16;
@@ -45,9 +48,9 @@
   function title(text, seal = '') {
     return `<div class="heading">${icon('cloud')}<h1>${text}${seal ? '<small>'+seal+'</small>' : ''}</h1>${icon('cloud')}</div>`;
   }
-  function graph(g, moving = [], labels = false) {
+  function graph(g, moving = [], labels = false, quiz = false) {
     const interactive = labels && moving.length>0;
-    const desc = g.fullName+'，从初到上'+[...g.bits].map(i => Number(i) ? '阳' : '阴').join('、');
+    const desc = (quiz?'认卦练习':g.fullName)+'，从初到上'+[...g.bits].map(i => Number(i) ? '阳' : '阴').join('、');
     return `<div class="graph" role="${interactive?'group':'img'}" aria-label="${desc}">
       ${[...g.bits].map((x,i) => {
         const label=labels?'<span>'+Yi.positions[i]+'</span>':'';
@@ -145,6 +148,15 @@
     modal.innerHTML = `<button class="dismiss" data-action="close" aria-label="关闭">${icon('close')}</button><h2 id="modal-title">${name}</h2>${body}`;
     modal.showModal();
   }
+  function editValues(updated, source) {
+    if (updated.join('') === values.join('')) {
+      syncSaved();
+      notice('卦画没有变化。');
+      return;
+    }
+    values=updated; mode=source; saved=''; resultView=null;
+    navigate('result');
+  }
   function manual(code = '') {
     showDialog('手动录入', `<form id="manual-form">
       <p>按投掷顺序输入六个数，或点选钱面。第一次是最下方的初爻。</p>
@@ -207,9 +219,10 @@
     };
     $('#manual-form').onsubmit = e => {
       e.preventDefault();
-      try { values = Yi.parse(clean()); }
+      let updated;
+      try { updated = Yi.parse(clean()); }
       catch (error) { $('#error').textContent = error.message; digits.focus(); return; }
-      mode = '手录'; saved = ''; resultView = null; modal.close(); navigate('result');
+      modal.close(); editValues(updated,'手录');
     };
   }
   function quote(text, guide, label, meaning) {
@@ -275,7 +288,7 @@
   }
   function changeFont(btn) {
     // Keep the paragraph currently being read near its previous position after reflow.
-    const reference = [...main.querySelectorAll('.quote p,.situations p,.reading h2,.line-block h3')]
+    const reference = [...main.querySelectorAll('.quote p,.more-read p,.situations p,.reading h2,.line-block h3')]
       .find(el=>el.getClientRects().length && el.getBoundingClientRect().bottom>62);
     const before = reference?.getBoundingClientRect().top;
     largeText = !largeText;
@@ -300,7 +313,7 @@
       <button class="print-link" data-action="print">${icon('print')}打印</button>
       <button data-action="save" ${saved?'disabled':''}>${icon('save')}${saved?'已存入卦记':'存入卦记'}</button></div>
       ${mode==='示例'?'<div class="demo">示例卦 · 9 7 7 7 7 7　<button data-action="edit">改一爻试试</button></div>':''}
-      ${question ? '<p class="asked">'+escape(question)+'</p>':''}
+      ${question ? '<p class="asked" translate="no">'+escape(question)+'</p>':''}
       <h1 class="sr-only">${base.fullName}${next ? ' 变为 '+next.fullName : ' 静卦'}</h1>
       <div class="pair">${diagram(base,'本卦',moving)}
       ${next ? '<span class="transform">变为</span>'+diagram(next,'之卦') : ''}</div>
@@ -332,9 +345,9 @@
   }
   function library() {
     return `<section class="library">${title('六十四卦')}
-      <label class="search">${icon('search')}<input id="search" type="search" value="${escape(query)}" aria-label="查找卦名、拼音、卦序、关键词或原文" placeholder="搜卦名、拼音、卦序或原文" maxlength="120" enterkeyhint="search" autocomplete="off"></label>
+      <label class="search">${icon('search')}<input id="search" type="search" value="${escape(query)}" aria-label="查找卦名、拼音、卦序、关键词、经文或传文" placeholder="搜卦名、拼音、经文或传文" maxlength="120" enterkeyhint="search" autocomplete="off"></label>
       <div class="mini-tools"><a href="#matrix">六十四卦矩阵 · 认卦练习</a></div>
-      <p class="search-tips">试试<button data-action="suggest" data-value="乾卦初九">乾卦初九</button>、<button data-action="suggest" data-value="潜龙勿用">潜龙勿用</button>或<button data-action="suggest" data-value="上坎下离">上坎下离</button></p>
+      <p class="search-tips">试试<button data-action="suggest" data-value="乾卦初九">乾卦初九</button>、<button data-action="suggest" data-value="天行健">天行健</button>或<button data-action="suggest" data-value="上坎下离">上坎下离</button></p>
       <div class="filters">
         <div class="parts">${['全部','上经','下经'].map(t=>`<button data-action="filter" data-value="${t}" aria-pressed="${t===filter}">${t}</button>`).join('')}</div>
         <div class="trigrams">${trigramSelect('upper',upper,'上卦')}${trigramSelect('lower',lower,'下卦')}<button data-action="clear">重置</button></div>
@@ -371,7 +384,7 @@
     return `<article class="paper guide">${title('读卦指南')}
       <h2>第一次，先试一卦</h2>
       <p>在心里想一件具体的事，例如“下周第一次带团队开会，我该提前准备什么？”也可以不写下来。每点一次“掷铜钱”，就得到一条线，称为一爻（yáo）。掷满六次就有了一卦。</p>
-      <p>若已掷过实体钱币，选“手动录入”。也可以试试这组数字。</p>
+      <p>若已掷过实体钱币，选“手动录入”。已有卦画时，选“手动画卦”，从下到上点横线切换阴阳，点“动”标记动爻。也可以试试这组数字。</p>
       <button class="sub" data-action="walk">看示例 · 977777</button>
       <h2>三枚钱，怎么算一爻？</h2>
       <p>本页约定有汉字的一面记 2，云纹背面记 3。三枚的分数相加。自己用硬币时先约定正反面，全程保持一致。</p>
@@ -385,7 +398,7 @@
       <p><b>找动爻。</b>6 和 9 是动爻。看朱红的线，按位置找本卦中对应的爻辞。多爻变化时，这里从初到上逐条列出，方便对读。不同传统有不同的取辞方法。</p>
       <p><b>对照之卦。</b>把所有动爻的阴阳同时翻转，就得到之卦，也叫变卦。对照两幅卦画，看局面换了一个角度会怎样。六次全是 9 或全是 6 时，另列乾卦用九或坤卦用六。</p>
       <h2>怎样快速读到想看的内容？</h2>
-      <p>读卦时，用分段导航切换卦象、卦辞、动爻和自省。点“大字”可放大正文，再点一次恢复。到“六十四卦”搜“乾卦初九”或“潜龙勿用”，点结果可直接读到原句和白话。搜“六二”查爻名，搜“62”查第六十二卦。</p>
+      <p>读卦时，用分段导航切换卦象、卦辞、动爻和自省。点“大字”可放大正文，再点一次恢复。到“六十四卦”搜“乾卦初九”或“潜龙勿用”，点结果可直接读到原句和白话。搜“六二”查爻名，搜“62”查第六十二卦。也可搜“天行健”“乾卦彖传”或“乾小象初九”，直接定位传文。</p>
       <h2>怎样理解白话和字词？</h2>
       <p>经文以简体标点本展示。“卦辞大意”选取一种读法解释原句，古字和断句有时另有解释。“生活提示”和自省问题是现代联想。爻辞下的白话提示兼顾字面和生活中的用法。点动爻可以跳到爻辞，点原文里带虚线的字词可以查词义。多义词须结合上下文。情境提示按本卦和你选择的主题显示，供你对照自己的处境。问题不会改变掷币结果，也不会交给模型分析。请把这里当作阅读与自省的工具，重要决定仍应依据事实和专业意见。</p>
       <details class="all-lines dictionary"><summary>查阅全部字词 · ${Object.keys(Vocabulary).length} 条</summary>
@@ -394,29 +407,55 @@
       <h2>资料与本机记录</h2>
       <p>观易采用 <a href="LICENSE.txt" target="_blank" rel="noreferrer">MIT 许可</a>。经文数据保留原作者 guan 的版权声明，以下参考网站的内容各依原站条款。</p>
       <p>经文底本来自 <a href="https://github.com/qingshano/yijing-data" rel="noreferrer" target="_blank">yijing-data</a>（<a href="LICENSE-yijing-data.txt" target="_blank" rel="noreferrer">MIT 许可</a>），有订正，尚待全文复核。卦辞大意参考<a href="https://zh.wikisource.org/zh-hans/周易正義" target="_blank" rel="noreferrer">《周易正义》</a>，可对照<a href="https://zh.wikisource.org/zh-hans/周易" target="_blank" rel="noreferrer">维基文库《周易》</a>。三钱法参考<a href="https://sanqing.com.tw/en/增刪卜易/" target="_blank" rel="noreferrer">《增删卜易》卷一</a>。白话提示和插图由 AI 辅助制作。</p>
-      <p>只有点击“存入卦记”才会把六个数字和保存时间写入本机浏览器。问题仅在当前页面中显示，摘录、打印和备份均不包含问题。可在“我的卦记”中导出 JSON 备份，换设备后再导入。清除浏览器数据、切换设备或移动本地文件后，卦记可能无法读取。</p>
+      <p>只有点击“存入卦记”才会把六个数字和保存时间写入本机浏览器。问题仅在当前页面中显示，摘录、打印和备份均不包含问题。“我的卦记”提供普通 JSON 备份（仅时间和爻值）以及带口令的加密备份（另含笔记与收藏）。笔记在浏览器中明文保存。保存计划日期后，当日及过期未填写进展的条目出现在“待复盘”，不发送通知。清除浏览器数据、切换设备或移动本地文件后，卦记可能无法读取。</p>
       <a class="sub" href="#cast">${values.length===6?'回到本次解读':'去起卦'}</a>
     </article>`;
   }
   function records() {
     return `<section class="paper history">${title('我的卦记')}
-      <p class="hint">卦记只备份时间和六个数字，不含问题。笔记可单独导出，收藏仅保存在本机。</p>
       ${extras.favorites()}
-      <div class="backup"><button class="sub" data-action="export">导出备份</button><button class="sub" data-action="import">导入备份</button></div>
-      <label class="search">${icon('search')}<input id="history-search" type="search" aria-label="搜索卦记" value="${escape(historyQuery)}" placeholder="搜卦名、拼音或六位数字"></label>
+      <div class="backup"><button class="sub" data-action="export">导出 JSON</button><button class="sub" data-action="import">导入 JSON</button></div>
+      <p class="hint basic-info">JSON 仅含时间和爻值。</p>
+      <details class="more-read private-backup"><summary>加密备份 · 含笔记和收藏</summary>
+        <p>卦记和笔记保存在当前浏览器。移动离线版或换设备前，可用口令备份卦记、笔记和收藏。两种备份均不含起卦时填写的问题。</p>
+        ${YiArchive.available()?'<div class="backup"><button class="sub" data-action="seal">加密导出</button><button class="sub" data-action="unseal">解密恢复</button></div>':'<p>'+YiArchive.unsupported+'</p>'}
+      </details>
+      <label class="search">${icon('search')}<input id="history-search" type="search" aria-label="搜索卦记" value="${escape(historyQuery)}" placeholder="搜卦名、爻值或标签"></label>
+      <div class="chips note-filters" role="group" aria-label="按复盘状态筛选">
+        ${Object.entries({all:'全部',noted:'有笔记',due:'待复盘',done:'已复盘'}).map(([key,label])=>
+        `<button data-action="note-filter" data-value="${key}" aria-pressed="${key===noteFilter}">${label}</button>`).join('')}
+      </div>
       <p id="journal-count" role="status"></p>
       <div id="history-list"></div></section>`;
   }
+  function resetRecords(){
+    historyQuery='';visibleRecords=16;noteFilter='all';render();
+  }
   function getNoteLabel(id) {
-    const n=extras.note(id);
-    return Object.values(n).some(Boolean)?'笔记'+(n.date?'<small>'+escape(n.date)+'</small>':'')+(n.tags?'<small>'+escape(n.tags)+'</small>':''):'写复盘';
+    let n;
+    try{n=notebook.note(id);}catch{return '笔记异常';}
+    const state=n.review.trim()?'已复盘':n.date && n.date<=YiNotebook.day()?'待复盘':'笔记';
+    return YiNotebook.hasContent(n)?'<span>'+state+'</span>'+(n.date?'<small>'+escape(n.date)+'</small>':'')+(n.tags?'<small translate="no">'+escape(n.tags)+'</small>':''):'写复盘';
   }
   function displayRecords() {
     const list = $('#history-list');
     try {
-      const {rows,total,matched} = journal.page(historyQuery, visibleRecords);
+      const today=YiNotebook.day();
+      const filter=noteFilter==='all'?null:id=>{
+        try {
+          const n=notebook.note(id);
+          if(noteFilter==='done')return !!n.review.trim();
+          if(noteFilter==='due')return n.date && n.date<=today && !n.review.trim();
+          return YiNotebook.hasContent(n);
+        } catch {return false;}
+      };
+      const tags=(id,needle)=>{
+        try{return YiRecords.normalize(YiCharacters.simple(notebook.note(id).tags)).includes(needle);}
+        catch{return false;}
+      };
+      const {rows,total,matched}=journal.page(YiCharacters.simple(historyQuery),visibleRecords,filter,tags);
       $('[data-action="export"]').disabled = !total;
-      $('#journal-count').textContent = total ? (historyQuery.trim() ? '找到 '+matched+' 条，共 '+total+' 条' : '共 '+total+' 条') : '';
+      $('#journal-count').textContent = total ? (historyQuery.trim() || noteFilter!=='all' ? '找到 '+matched+' 条，共 '+total+' 条' : '共 '+total+' 条') : '';
       list.innerHTML = rows.map(item => {
         const {base, next} = read(Yi.parse(item.code));
         return `<div class="record"><button data-action="open" data-id="${item.id}" data-value="${item.code}">${graph(base)}
@@ -447,6 +486,26 @@
     });
   }
   window.addEventListener('storage', event=>{
+    if (!event.key || event.key.startsWith(YiNotebook.starPrefix)) {
+      const old=$('.favorites');
+      if(old){
+        const wasOpen=old.open;
+        old.outerHTML=extras.favorites();
+        $('.favorites').open=wasOpen;
+      }
+      document.querySelectorAll('.star').forEach(btn=>{
+        const active=btn===document.activeElement;
+        const temp=document.createElement('template');
+        temp.innerHTML=extras.star(btn.dataset.value);
+        const replacement=temp.content.firstElementChild;
+        btn.replaceWith(replacement);
+        if(active)replacement.focus({preventScroll:true});
+      });
+    }
+    if (event.key?.startsWith(YiNotebook.notePrefix)) {
+      if ($('#history-list')) displayRecords();
+      return;
+    }
     if (event.key !== YiRecords.key && event.key !== null) return;
     syncSaved();
     if (document.body.dataset.page === 'records') displayRecords();
@@ -461,7 +520,7 @@
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }
   function excerpt() {
-    return YiReading.summary(read(values),values,topic);
+    return YiLanguage.render(YiReading.summary(read(values),values,topic));
   }
   function exportReading() {
     showDialog('本次摘录', `<p>包括卦象、经文、白话和选中的情境提示，已隐去你的问题。</p>
@@ -491,12 +550,15 @@
       const text=await file.text();
       if (document.body.dataset.page!=='records') return;
       const {added,skipped}=journal.importText(text);
-      historyQuery=''; visibleRecords=16;
-      render();
+      resetRecords();
       notice('已导入 '+added+' 条，跳过 '+skipped+' 条重复记录。');
     } catch (err) { notice(err.message); }
   });
-  function render() {
+  function render(event) {
+    if (event?.type==='hashchange' && extras.keepDraft()) {
+      history.replaceState(null,'',event.oldURL);
+      return;
+    }
     if (modal.open) modal.close();
     $('#notice').classList.remove('visible');
     $('#notice').textContent = '';
@@ -519,6 +581,7 @@
     document.title = '观易 · '+(pages[page] || g.fullName);
     main.classList.toggle('large',largeText);
     main.innerHTML = ({cast,result,guide,library,records,matrix:extras.matrix,book:()=>bookPage(g)})[page]();
+    if (page === 'result') window.GuanyiTutor?.mount($('#thought'),values.join(''));
     if (page === 'library') search();
     if (page === 'records') displayRecords();
     if (page === 'cast') $('#live').textContent='';
@@ -529,9 +592,11 @@
     }
     main.focus({preventScroll:true});
     window.scrollTo(0,scroll);
-    if (page==='book' && /^(?:-1|[0-6])$/.test(target)) {
-      const hit = target==='-1' ? $('#base') : $('#line-'+target);
+    if (page==='book' && /^(?:-1|[0-6]|tuan|image|xiang-[0-6])$/.test(target)) {
+      const hit = target==='-1' ? $('#base') : document.getElementById(/^\d$/.test(target)?'line-'+target:target);
       if (hit) {
+        const parent = hit.closest('details');
+        if (parent) parent.open=true;
         hit.classList.add('matched-passage');
         const label = hit.querySelector('h3 span');
         if (label) label.textContent = g.fullName+' · '+label.textContent;
@@ -550,10 +615,10 @@
     }
     if (e.target.id === 'search') { query = e.target.value; search(); }
     if (e.target.id === 'word-search') {
-      const needle = e.target.value.trim().normalize('NFKC').toLowerCase();
+      const needle = YiCharacters.simple(e.target.value.trim().normalize('NFKC').toLowerCase());
       let found=0;
       document.querySelectorAll('.dictionary dl>div').forEach(pair=>{
-        pair.hidden = !pair.textContent.toLowerCase().includes(needle);
+        pair.hidden = !YiCharacters.simple(pair.textContent.toLowerCase()).includes(needle);
         if (!pair.hidden) found++;
       });
       $('#word-count').textContent = !needle ? '' : found ? '找到 '+found+' 条' : '没有匹配的字词，试试更短的词。';
@@ -583,9 +648,7 @@
     const {action, value} = btn.dataset;
     switch(action) {
       case 'draw': case 'redraw':
-        extras.drawing(v=>{
-          values=v;mode='画卦';saved='';resultView=null;navigate('result');
-        },values);break;
+        extras.drawing(v=>editValues(v,'画卦'),values);break;
       case 'poster': extras.poster(read(values));break;
       case 'example':
         question = question && !prompts.includes(question) ? '' : pick(prompts.filter(p=>p!==question));
@@ -613,8 +676,12 @@
       case 'clipboard': copyText(); break;
       case 'download': download(excerpt(),'text/plain;charset=utf-8','观易-'+values.join('')+'.txt'); break;
       case 'print': window.print(); break;
-      case 'clear-history':
-        historyQuery = ''; visibleRecords=16; $('#history-search').value=''; displayRecords(); $('#history-search').focus(); break;
+      case 'note-filter':
+        noteFilter=value;visibleRecords=16;
+        document.querySelectorAll('.note-filters button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+        displayRecords();break;
+      case 'clear-history':resetRecords();$('#history-search').focus(); break;
+      case 'seal': case 'unseal': archiveView.open(action==='unseal');break;
       case 'more': visibleRecords+=16; displayRecords(); break;
       case 'export':
         try { download(journal.exportText(),'application/json','观易-卦记备份.json'); }
@@ -645,23 +712,25 @@
         if (saved || values.length !== 6) return;
         try {
           saved = journal.save(values.join('')).id;
-          historyQuery='';
+          historyQuery='';noteFilter='all';
           document.querySelectorAll('[data-action="save"]').forEach(el=>{el.disabled=true;el.textContent='已存入卦记';});
           notice('已保存在本机，未保存问题文字。');
         } catch (err) { notice(err.message); }
         break;
       case 'remove':
+        try {pendingRemoval={id:value,note:notebook.raw(value)};}
+        catch(err){notice(err.message);break;}
         showDialog('删除这条卦记？', `<p>${escape(btn.closest('.record').querySelector('b').textContent)}<br>${escape(btn.closest('.record').querySelector('small').textContent)}</p><p>删除后连同复盘笔记一起移除，无法从本机恢复。</p><div class="dialog-actions"><button data-action="close">取消</button><button class="primary" data-action="confirm-remove" data-value="${value}">确认删除</button></div>`); break;
-      default: extras.handle(action,value,btn);break;
       case 'confirm-remove':
         modal.close();
         try {
-          const removed=journal.remove(value);
-          extras.forget(value);
-          syncSaved();
-          displayRecords(); notice(removed?'已删除这条卦记。':'这条卦记已不在本机。');
+          if (pendingRemoval?.id!==value) break;
+          const removed=notebook.remove(value,pendingRemoval.note);
+          notice(removed?'已删除这条卦记。':'这条卦记已不在本机。');
         } catch (err) {notice(err.message);}
+        finally {pendingRemoval=null;syncSaved();displayRecords();}
         break;
+      default: extras.handle(action,value,btn);break;
     }
   });
   window.addEventListener('hashchange', render);

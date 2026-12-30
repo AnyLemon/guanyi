@@ -8,7 +8,7 @@ const {chromium} = require(process.env.PW_MODULE || 'playwright');
 const site = resolve(__dirname, '..', process.argv[2] || 'dist');
 const prefix = '/qa/guanyi/';
 const types = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript',
-  '.webp':'image/webp', '.svg':'image/svg+xml', '.txt':'text/plain'};
+  '.png':'image/png','.webmanifest':'application/manifest+json','.webp':'image/webp', '.svg':'image/svg+xml', '.txt':'text/plain'};
 const files = new Map(readdirSync(site).filter(name => types[extname(name)])
   .map(name => [prefix + name, readFileSync(resolve(site, name))]));
 const server = createServer((req, res) => {
@@ -87,6 +87,29 @@ async function test(browser, url) {
     assert.deepEqual(first, {code, date:first.date});
     assert.deepEqual(await exportBackup(history), [first]);
 
+    // Two editors open the same snapshot. A stale update or deletion must not erase the other draft.
+    const editor=await tab('#records');
+    await action(history,'note');await action(editor,'note');
+    await history.fill('[name=idea]','草稿甲');
+    await editor.fill('[name=idea]','更新乙');
+    await editor.click('#reflection-form .primary');
+    await history.click('#reflection-form .primary');
+    await history.locator('#note-error').filter({hasText:/其他页面/}).waitFor();
+    assert.equal(await history.inputValue('[name=idea]'),'草稿甲');
+    await history.click('.dismiss');await history.click('#discard');
+    await action(history,'remove');
+    await action(editor,'note');
+    assert.equal(await editor.inputValue('[name=idea]'),'更新乙');
+    await editor.fill('[name=review]','最新进度');
+    await editor.click('#reflection-form .primary');
+    await action(history,'confirm-remove');
+    await history.locator('#notice').filter({hasText:/取消删除/}).waitFor();
+    await lengthIs(history,1);
+    await editor.close();
+    await action(result,'redraw');await result.click('#done-draw');
+    await saved(result,true);
+    await result.click('.audit summary');await action(result,'edit');await result.click('#manual-form [type=submit]');
+    await saved(result,true);
     // 同一条卦记在另一个标签被打开，删除后两处解读都能重新保存。
     const recalled = await tab('#records');
     await action(recalled, 'open');

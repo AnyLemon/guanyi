@@ -1,0 +1,106 @@
+'use strict';
+// Local, disposable origin. Exercise installation, broken update, valid update
+// and an offline restart without relying on a public hosting service.
+const assert=require('node:assert/strict');
+const {createServer}=require('node:http');
+const {resolve,extname}=require('node:path');
+const {readFileSync}=require('node:fs');
+const {chromium}=require(process.env.PW_MODULE || 'playwright');
+const site=require('../scripts/site.json');
+const files=new Map([...site.static,...site.generated].map(n=>[n,readFileSync(resolve(process.argv[2]||'dist',n))]));
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
+  '.webp':'image/webp','.png':'image/png','.webmanifest':'application/manifest+json',
+  '.svg':'image/svg+xml','.txt':'text/plain'};
+let release='original';
+const prefix='/projects/guanyi/';
+const server=createServer((req,res)=>{
+  if(!req.url.startsWith(prefix)) return res.writeHead(404).end();
+  const name=req.url.slice(prefix.length)||'index.html';
+  if(!files.has(name))return res.writeHead(404).end();
+  let body=files.get(name);
+  if(name==='sw.js' && release!=='original') {
+    body=body.toString().replace(/prefix \+ '[a-f0-9]{24}'/,"prefix + '"+release+"'");
+  }
+  // Static hosts sometimes return a 200 HTML fallback instead of an asset.
+  if(name==='book.js' && release==='broken') body='this is not the book';
+  res.writeHead(200,{'Content-Type':types[extname(name)],'Cache-Control':'no-store'}).end(body);
+});
+async function update(page) {
+  return page.evaluate(async()=>{
+    const reg=await navigator.serviceWorker.ready;
+    const result=new Promise(resolve=>{
+      reg.addEventListener('updatefound',()=>{
+        const worker=reg.installing;
+        worker.onstatechange=()=>{
+          if(['installed','redundant'].includes(worker.state)) resolve(worker.state);
+        };
+      },{once:true});
+      setTimeout(()=>resolve('timeout'),12000);
+    });
+    await reg.update();
+    return result;
+  });
+}
+async function run(browser,url) {
+  const context=await browser.newContext({viewport:{width:360,height:720},reducedMotion:'reduce'});
+  const errors=[];
+  context.on('page',p=>p.on('pageerror',err=>errors.push(err.message)));
+  context.on('request',req=>{if(/^https?:/.test(req.url())&&!req.url().startsWith(url)) errors.push(req.url());});
+  context.setDefaultTimeout(8000);
+  const p=await context.newPage();
+  await p.goto(url);
+  await p.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration())?.active?.state==='activated'));
+  assert.equal(await p.evaluate(async()=>(await navigator.serviceWorker.ready).scope),url);
+  await p.reload();
+  await p.waitForFunction(()=>navigator.serviceWorker.controller);
+  await p.click('#appearance');
+  await p.click('#install summary');
+  await p.locator('#install p').filter({hasText:/已就绪/}).waitFor();
+  await p.keyboard.press('Escape');
+  await p.fill('#question','不进入离线缓存的私密问题');
+  await p.click('[data-action=quick]');
+  await p.locator('[data-action=save]').first().click();
+  const cached=await p.evaluate(async()=>{
+    const [key]=await caches.keys();
+    const cache=await caches.open(key);
+    await caches.open('guanyi-static:other-site:123');
+    return {key,urls:(await cache.keys()).map(r=>r.url)};
+  });
+  assert.deepEqual(cached.urls.sort(),[...files.keys()].filter(k=>k!=='sw.js').map(k=>url+k).sort());
+  assert.ok(cached.key.includes(encodeURIComponent(url)));
+  release='broken';
+  assert.equal(await update(p),'redundant');
+  assert.ok(await p.evaluate(async key=>caches.has(key),cached.key));
+  release='new';
+  assert.equal(await update(p),'installed');
+  assert.ok(await p.evaluate(async key=>caches.has(key),cached.key));
+  await p.waitForFunction(()=>document.querySelector('#install p')?.textContent.includes('新版本'));
+  await p.close();
+  await context.setOffline(true);
+  const second=await context.newPage();
+  await second.goto(url+'#records');
+  await second.waitForSelector('.record');
+  assert.equal(await second.locator('.record').count(),1);
+  await second.click('[data-action=open]');
+  await second.waitForSelector('.pair');
+  assert.equal(await second.locator('.asked').count(),0);
+  await second.goto(url+'index.html#book/1/image');
+  await second.locator('.commentary #image.matched-passage').waitFor();
+  assert.match(await second.innerText('#image'),/天行健/);
+  await second.waitForFunction(async()=>!(await caches.keys()).some(key=>key.endsWith(':new')===false && key!== 'guanyi-static:other-site:123'));
+  const keys=await second.evaluate(()=>caches.keys());
+  assert.ok(keys.includes('guanyi-static:other-site:123'));
+  assert.ok(keys.includes('guanyi-static:'+encodeURIComponent(url)+':new'));
+  assert.deepEqual(errors,[]);
+  await context.close();
+}
+(async()=>{
+  await new Promise((ok,fail)=>server.once('error',fail).listen(0,'127.0.0.1',ok));
+  try {
+    const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined});
+    try{
+      await run(browser,'http://127.0.0.1:'+server.address().port+prefix);
+      console.log('安装、更新失败保护、完整更新、缓存隔离和断网重开通过。');
+    }finally{await browser.close();}
+  }finally{server.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

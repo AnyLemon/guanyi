@@ -85,7 +85,7 @@
       snapshot = undefined;
     }
 
-    function page(query = '', limit = maxRows) {
+    function page(query = '', limit = maxRows, filter, matchNote) {
       const data = read();
       const raw = normalize(query);
       const needle = raw.length > 1 && raw.endsWith('卦') ? raw.slice(0, -1) : raw;
@@ -102,11 +102,17 @@
             if (names.get(code).some(word => word.includes(needle))) hits.add(code);
           }
         }
+        data.hits=hits;
         data.matches = needle ? data.rows.filter(row => hits.has(row.code)) : data.rows;
         data.needle = needle;
       }
-      const rows = data.matches.slice(0, Math.max(0, limit)).map(withId);
-      return {rows, total:data.rows.length, matched:data.matches.length};
+      let matches=data.matches;
+      if (matchNote && raw) {
+        matches=data.rows.filter(row=>data.hits.has(row.code) || matchNote(idOf(row),raw));
+      }
+      if (filter) matches=matches.filter(row=>filter(idOf(row)));
+      const rows = matches.slice(0, Math.max(0, limit)).map(withId);
+      return {rows,total:data.rows.length,matched:matches.length};
     }
 
     function save(code) {
@@ -160,6 +166,6 @@
     };
   }
 
-  root.YiRecords = { create, key };
+  root.YiRecords = { create, key, normalize };
   if (typeof module === 'object' && module.exports) module.exports = root.YiRecords;
 })(globalThis);

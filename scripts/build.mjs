@@ -19,10 +19,16 @@ assert.equal(Object.keys(scenarios).length,64);
 const guides = data('lines');
 const corrections = data('corrections');
 const special = {
-  1: {label:'用九', text:'见群龙无首，吉。', guide:'群龙各有本领，谁也不以首领自居。六爻皆变时，可再想想如何让大家都有发挥的余地。'},
-  2: {label:'用六', text:'利永贞。', guide:'在变化中仍能长久地守正。六爻皆变时，可再想想哪些原则值得一直坚持。'}
+  1: {label:'用九', image:'用九，天德不可为首也。', text:'见群龙无首，吉。', guide:'群龙各有本领，谁也不以首领自居。六爻皆变时，可再想想如何让大家都有发挥的余地。'},
+  2: {label:'用六', image:'用六永贞，以大终也。', text:'利永贞。', guide:'在变化中仍能长久地守正。六爻皆变时，可再想想哪些原则值得一直坚持。'}
 };
 assert.equal(notes.length,64);
+assert.equal(Object.keys(focus).length,64);
+for (const [id, patch] of Object.entries(texts)) {
+  assert.ok(raw[id-1] && String(raw[id-1].id)===id);
+  for (const key of Object.keys(patch)) assert.ok(['tuan','image','lines'].includes(key));
+  for (const pos of Object.keys(patch.lines ?? {})) assert.match(pos,/^[1-6]$/);
+}
 assert.equal(Object.keys(guides).length,64);
 const textOK = str => typeof str === 'string' && str.trim().length > 0 && !/[<>�□]|undefined|象曰/.test(str);
 const book = raw.map((g, i) => {
@@ -45,7 +51,7 @@ const book = raw.map((g, i) => {
     const text = corrections[id + '.' + (j+1)] ?? item.content.split('象曰')[0].trim();
     const guide = guides[id][j];
     assert.ok(textOK(text) && textOK(guide), name+label+'爻辞不完整');
-    const image = item.content.split('象曰：')[1]?.trim();
+    const image = texts[id]?.lines?.[j+1] ?? item.content.split('象曰：')[1]?.trim();
     assert.ok(textOK(image), name+label+' 缺少小象');
     return {label, text, guide, image};
   });
@@ -67,3 +73,11 @@ writeFileSync(path('dist/book.js'), '// Based on yijing-data © 2026 guan, MIT. 
   'globalThis.Book = [\n' + book.map(g => JSON.stringify(g)).join(',\n') + '\n];\n' +
   'globalThis.Vocabulary = ' + JSON.stringify(data('glossary')) + ';\n');
 console.log('已生成 64 卦、384 条爻辞与导读、2 条乾坤附辞。');
+// Keep one complete, immutable public site per worker. A partial deploy will
+// fail integrity checks at install time, preserving the previous offline version.
+const worker=readFileSync(path('src/sw.js'),'utf8');
+const assets=[...site.static,...site.generated].filter(n=>n!=='sw.js').map(name=>
+  [name,'sha256-'+createHash('sha256').update(readFileSync(path('dist/'+name))).digest('base64')]);
+const version=createHash('sha256').update(worker).update(JSON.stringify(assets)).digest('hex').slice(0,24);
+writeFileSync(path('dist/sw.js'),worker.replace('__GUANYI_VERSION__',version)
+  .replace('__GUANYI_FILES__',()=>JSON.stringify(assets)));

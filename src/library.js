@@ -24,41 +24,8 @@
   const sound = {
     天:'tiān', 泽:'zé', 火:'huǒ', 雷:'léi', 风:'fēng', 水:'shuǐ', 山:'shān', 地:'dì'
   };
-  const variants = {
-    訟:'讼', 師:'师', 風:'风', 謙:'谦', 隨:'随', 蠱:'蛊', 臨:'临', 觀:'观',
-    賁:'贲', 剝:'剥', 復:'复', 無:'无', 頤:'颐', 過:'过', 離:'离', 恆:'恒',
-    遯:'遁', 壯:'壮', 晉:'晋', 損:'损', 漸:'渐', 歸:'归', 豐:'丰', 兌:'兑',
-    渙:'涣', 節:'节', 濟:'济', 為:'为', 爲:'为', 澤:'泽', 習:'习', 昇:'升',
-    潛:'潜', 龍:'龙', 見:'见', 貞:'贞', 飛:'飞', 應:'应', 終:'终',
-    黃:'黄', 厲:'厉', 閉:'闭', 載:'载', 進:'进', 實:'实', 經:'经', 兩:'二',
-    // 只在索引中折叠经文常见字形，展示时保留底本原字（如「牀」）。
-    辭:'辞', 與:'与', 醜:'丑', 叢:'丛', 東:'东', 喪:'丧', 亂:'乱', 爭:'争',
-    於:'于', 虧:'亏', 雲:'云', 親:'亲', 億:'亿', 僕:'仆', 從:'从', 儀:'仪',
-    眾:'众', 衆:'众', 傾:'倾', 興:'兴', 茲:'兹', 養:'养', 內:'内', 馮:'冯',
-    決:'决', 減:'减', 幾:'几', 擊:'击', 則:'则', 創:'创', 動:'动', 勞:'劳',
-    勢:'势', 華:'华', 協:'协', 衛:'卫', 發:'发', 變:'变', 號:'号', 後:'后',
-    啟:'启', 啞:'哑', 園:'园', 國:'国', 堅:'坚', 處:'处', 婦:'妇', 寧:'宁',
-    寵:'宠', 宮:'宫', 賓:'宾', 爾:'尔', 屍:'尸', 屨:'屦', 歲:'岁', 鞏:'巩',
-    帥:'帅', 帶:'带', 幹:'干', 並:'并', 慶:'庆', 牀:'床', 廬:'庐', 廟:'庙',
-    開:'开', 異:'异', 棄:'弃', 張:'张', 徵:'征', 禦:'御', 憂:'忧', 懷:'怀',
-    惡:'恶', 惻:'恻', 驚:'惊', 慍:'愠', 戔:'戋', 戰:'战', 戶:'户', 執:'执',
-    揚:'扬', 護:'护', 攣:'挛', 據:'据', 攢:'攒', 敵:'敌', 斷:'断', 舊:'旧',
-    時:'时', 晝:'昼', 顯:'显', 機:'机', 殺:'杀', 來:'来', 楊:'杨', 棟:'栋',
-    橈:'桡', 匯:'汇', 彙:'汇', 塗:'涂', 漣:'涟', 淵:'渊', 瀆:'渎', 滅:'灭',
-    靈:'灵', 災:'灾', 牽:'牵', 獨:'独', 獄:'狱', 瑣:'琐', 甕:'瓮', 疇:'畴',
-    碩:'硕', 積:'积', 窺:'窥', 係:'系', 繫:'系', 約:'约', 納:'纳', 紛:'纷',
-    紱:'绂', 細:'细', 綁:'绑', 繞:'绕', 維:'维', 罷:'罢', 羣:'群', 膚:'肤',
-    勝:'胜', 臘:'腊', 輿:'舆', 捨:'舍', 艱:'艰', 莧:'苋', 蘇:'苏', 薦:'荐',
-    藥:'药', 獲:'获', 穫:'获', 虛:'虚', 雖:'虽', 視:'视', 覿:'觌', 觸:'触',
-    譽:'誉', 讓:'让', 誡:'诫', 說:'说', 説:'说', 謂:'谓', 豶:'豮', 貝:'贝',
-    負:'负', 敗:'败', 貫:'贯', 貳:'贰', 資:'资', 齎:'赍', 賞:'赏', 躍:'跃',
-    躋:'跻', 車:'车', 輪:'轮', 輔:'辅', 輻:'辐', 達:'达', 遷:'迁', 遠:'远',
-    違:'违', 連:'连', 遲:'迟', 遺:'遗', 鄰:'邻', 鉉:'铉', 錯:'错', 錫:'锡',
-    長:'长', 門:'门', 問:'问', 閒:'闲', 閑:'闲', 聞:'闻', 闃:'阒', 陰:'阴',
-    階:'阶', 陸:'陆', 隕:'陨', 險:'险', 頂:'顶', 順:'顺', 須:'须', 鬚:'须',
-    頰:'颊', 頻:'频', 顒:'颙', 顛:'颠', 飲:'饮', 飾:'饰', 饋:'馈', 馬:'马',
-    驅:'驱', 魚:'鱼', 鮒:'鲋', 鳥:'鸟', 鳴:'鸣', 鴻:'鸿', 鶴:'鹤', 龜:'龟'
-  };
+  const {simple} = typeof module==='object' && module.exports ?
+    require('./characters.js') : root.YiCharacters;
   const alternate = {
     3:['tún'], 8:['bǐ'], 9:['xiǎo chù','小蓄'], 12:['fǒu'], 20:['guān'],
     26:['dà chù','大蓄'], 29:['习坎','xí kǎn'], 40:['jiě']
@@ -71,8 +38,7 @@
   }
   const numbers = new Map(tones.map((_, i) => [chinese(i), i]));
   function compact(s) {
-    return String(s ?? '').normalize('NFKC').toLowerCase()
-      .replace(/[\s\p{P}]/gu, '').replace(/[\u3400-\u9fff]/gu, c => variants[c] || c);
+    return simple(String(s ?? '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu, ''));
   }
   function plain(s) {
     return s.normalize('NFD').replace(/\p{M}/gu, '').replaceAll('v','u');
@@ -90,6 +56,33 @@
     return Number(n.replace(/[零〇一二三四五六七八九]/g, c => c === '〇' ? '0' : digits.indexOf(c)));
   }
 
+  // 经文的数字索引保持兼容。传文用独立锚点，避免与卦辞、六爻及附辞混淆。
+  function commentaries(g) {
+    if (!g.tuan || !g.image) return [];
+    return [
+      {index:'tuan', label:'彖传', text:g.tuan},
+      {index:'image', label:'大象', text:g.image},
+      ...[...g.lines,...(g.special ? [g.special] : [])].map((l,i)=>({
+        index:'xiang-'+i, label:'小象 · '+l.label, text:l.image
+      }))
+    ];
+  }
+  const commentaryLabel = /^(彖传?|彖曰|大象传?|小象传?|象传|象曰)/;
+  function commentary(row, text) {
+    const label = commentaryLabel.exec(text)?.[0];
+    const phrase = label ? text.slice(label.length).replace(/^曰/,'') : text;
+    if (!label && (phrase.length<2 || lineLabel.test(phrase) && phrase.length===2)) return;
+    const fields = row.commentaries.filter(p => {
+      if (!label) return true;
+      if (label.startsWith('彖')) return p.index==='tuan';
+      if (label.startsWith('大')) return p.index==='image';
+      if (label.startsWith('小')) return p.index.startsWith('xiang-');
+      return p.index!=='tuan';
+    });
+    return fields.find(p=>p.key===phrase) ||
+      fields.find(p=>p.key.includes(phrase) || (label && p.index.startsWith('xiang-') &&
+        (compact(p.label.slice(-2))+p.key).startsWith(phrase)));
+  }
   function index(g) {
     const {id, name, fullName, upper, lower} = g;
     const top = symbols[upper], bottom = symbols[lower];
@@ -117,6 +110,7 @@
     return {
       g, aliases:aliases.map(compact), pairs, spellings, phonetic:spellings.map(plain),
       keyword:compact(g.keyword),
+      commentaries:commentaries(g).map(p=>({...p,key:compact(p.text)})),
       passages:fields.map(({label,text},i) => ({label,text,index:i-1,key:compact(text)}))
     };
   }
@@ -136,7 +130,7 @@
     for (const name of row.aliases) {
       if (!text.startsWith(name)) continue;
       const rest = text.slice(name.length);
-      if (rest.startsWith('卦辞') || lineLabel.test(rest) || position.test(rest)) return rest;
+      if (commentaryLabel.test(rest) || rest.startsWith('卦辞') || lineLabel.test(rest) || position.test(rest)) return rest;
       if (rest.startsWith('卦')) return rest.slice(1);
     }
     return '';
@@ -172,7 +166,8 @@
         for (const row of catalog) {
           if (number !== null && row.g.id !== number) continue;
           const phrase = scoped(row, search) || search;
-          const entry = passage(row,phrase);
+          const entry = commentaryLabel.test(phrase) ? commentary(row,phrase) :
+            passage(row,phrase) || commentary(row,phrase);
           const byName = prefix ? row.aliases.includes(phrase.replace(/卦$/, ''))
             : row.aliases.some(s => s.includes(needle));
           if (!entry && !byName && !row.keyword.includes(phrase)) continue;
@@ -207,7 +202,7 @@
     }
     return {find,matchText};
   }
-  const api = {create,pinyin};
+  const api = {create,pinyin,commentaries};
   root.YiLibrary = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
