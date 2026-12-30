@@ -9,6 +9,8 @@ const data = name => JSON.parse(load(name));
 assert.equal(createHash('sha256').update(load('source')).digest('hex'),
   'c35912ec113c35a79aa93f5912f2dd7421516869c6518f157f2e3a1e10e8397a', '底本已变动，需重新校核订正表。');
 const raw = data('source');
+const focus = data('focus');
+const texts = data('commentary-edits');
 const notes = data('notes');
 const meanings = data('meanings');
 assert.equal(Object.keys(meanings).length,64);
@@ -43,10 +45,15 @@ const book = raw.map((g, i) => {
     const text = corrections[id + '.' + (j+1)] ?? item.content.split('象曰')[0].trim();
     const guide = guides[id][j];
     assert.ok(textOK(text) && textOK(guide), name+label+'爻辞不完整');
-    return {label, text, guide};
+    const image = item.content.split('象曰：')[1]?.trim();
+    assert.ok(textOK(image), name+label+' 缺少小象');
+    return {label, text, guide, image};
   });
-  assert.ok(['work','relation','choice'].every(k=>textOK(scenarios[id][k])));
-  return {...note, fullName, bits, upper, lower, judgment, meaning, lines, scenarios:scenarios[id], special: special[id]};
+  const tuan = (texts[id]?.tuan || g.tuanZhuan).split('象曰：')[0].replace(/\s/g,'');
+  const image = (texts[id]?.image || g.xiangZhuan).replace(/\s/g,'');
+  assert.ok([tuan,image,focus[name]].every(textOK),name+'卦传文或提示缺失');
+  assert.ok(['work','love','relation','study','family','growth','team','choice'].every(k=>textOK(scenarios[id][k])));
+  return {...note, focus:focus[name], tuan, image, palace:g.gongName, fullName, bits, upper, lower, judgment, meaning, lines, scenarios:scenarios[id], special: special[id]};
 });
 Yi.create(book);
 mkdirSync(path('dist/'),{recursive:true});

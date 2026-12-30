@@ -14,8 +14,8 @@ function describe(code, topic) {
   return summary(read(values), values, topic).split('\n\n');
 }
 
-test('64 卦按本卦编号取出 192 条互不重复的情境提示，综合与未知情境显示自问句', () => {
-  assert.deepEqual(scenarios, { general:'综合', work:'工作学习', relation:'人际相处', choice:'日常选择' });
+test('64 卦按本卦编号取出 512 条互不重复的情境提示，综合与未知情境显示自问句', () => {
+  assert.deepEqual(scenarios, { general:'综合', work:'事业工作', love:'感情婚恋', relation:'人际关系', study:'学业考试', family:'家庭生活', growth:'个人成长', team:'合作创业', choice:'日常选择' });
   assert.equal(Book.length, 64);
   assert.equal(Object.keys(source).length, 64);
   const seen = new Set();
@@ -24,7 +24,7 @@ test('64 卦按本卦编号取出 192 条互不重复的情境提示，综合与
     assert.equal(passage(g, 'general'), g.question);
     assert.equal(passage(g, 'unknown'), g.question);
     assert.equal(passage(g, 'constructor'), g.question);
-    for (const topic of ['work', 'relation', 'choice']) {
+    for (const topic of Object.keys(scenarios).slice(1)) {
       const text = passage(g, topic);
       const where = g.name + ' · ' + scenarios[topic];
       assert.equal(text, source[g.id][topic], where);
@@ -35,7 +35,7 @@ test('64 卦按本卦编号取出 192 条互不重复的情境提示，综合与
       seen.add(text);
     }
   }
-  assert.equal(seen.size, 192);
+  assert.equal(seen.size, 512);
 });
 
 test('64 条卦辞大意独立于生活提示，按卦名对照并在摘录中保留', () => {
@@ -66,7 +66,7 @@ test('既济之震的摘要按初至上列出本卦三条动爻，情境沿用�
   assert.deepEqual(parts.slice(5, -5), expected);
   assert.deepEqual(parts.slice(-5, -1), [
     '之卦 · 第 51 卦　' + next.judgment, '卦辞大意　' + next.meaning, '生活提示　' + next.guide,
-    '工作学习　' + source[63].work
+    '事业工作　' + source[63].work
   ]);
 });
 

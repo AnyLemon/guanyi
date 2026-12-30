@@ -17,6 +17,7 @@
     const {base,next} = read(Yi.parse(code));
     return [base,next].filter(Boolean).flatMap(g => [g.fullName, g.name, YiLibrary.pinyin(g.id), YiLibrary.pinyin(g.id).normalize('NFD').replace(/\p{M}/gu,'')]);
   });
+  const extras=createExtras({$,local,showDialog,notice,escape,graph,bar,download,journal,read,displayRecords});
   let values = [], coins = [2,3,2], question = '', saved = '', busy = false, timer;
   let mode = '投掷', query = '', filter = '全部', upper = '', lower = '', libraryScroll = 0, previousPage = '';
   let topic = 'general', bookTopic = 'general', historyQuery = '', visibleRecords = 16;
@@ -24,7 +25,7 @@
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const prompts = ['准备开始一个新项目，我该先做些什么？','和朋友有些误会，我可以怎样开口？','想学一门新技能，怎样安排第一周？','最近事情很多，我该先放下什么？'];
   const route = () => location.hash.slice(1) || 'cast';
-  const pages = {cast:'周易起卦', result:'读卦', guide:'读卦指南', library:'六十四卦', records:'我的卦记'};
+  const pages = {matrix:'卦象矩阵',cast:'周易起卦', result:'读卦', guide:'读卦指南', library:'六十四卦', records:'我的卦记'};
   const privacy = icon('lock') + '问题仅在本页显示，不上传、不保存';
   function notice(message) {
     const box = $('#notice');
@@ -105,6 +106,7 @@
         <button data-action="quick">${icon('quick')}${n ? '掷完余下' : '一键成卦'}</button>
         <span class="split"></span>
         <button data-action="${n ? 'restart' : 'manual'}">${icon(n ? 'history' : 'manual')}${n ? '重新起卦' : '手动录入'}</button>
+        ${n?'':'<span class="split"></span><button data-action="draw">手动画卦</button>'}
       </div>
       ${n ? '' : '<button class="try" data-action="walk">'+icon('book')+'第一次起卦？看解读示例</button>'}
     </section>`;
@@ -118,7 +120,7 @@
     const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 540;
     try {
       const rolls = Array.from({length:all ? 6-values.length : 1}, ()=>Yi.toss());
-      row.classList.add('throwing');
+      row.classList.add('throwing'); extras.ring(delay ? .39 : 0);
       await new Promise(resolve => setTimeout(resolve, delay / 2));
       coins = rolls[rolls.length-1];
       row.querySelectorAll('.coin').forEach((el,i) => el.classList.toggle('back', coins[i] === 3));
@@ -217,14 +219,14 @@
       ${meaning ? '<div class="modern meaning"><small>卦辞大意</small><p>'+meaning+'</p></div>' : ''}
       <div class="modern${meaning?' example-note':''}"><small>${meaning?'生活提示':'白话提示'}</small><p>${guide}</p></div></div>`;
   }
-  function lineBlock(line, info='', pos=null) {
-    return `<div class="line-block" ${pos===null ? '' : 'tabindex="-1" id="line-'+pos+'"'}><h3>${line.label}<span>${info}</span></h3>${quote(line.text,line.guide,'原文')}</div>`;
+  function lineBlock(line, info='', pos=null, bookId=null) {
+    return `<div class="line-block" ${pos===null ? '' : 'tabindex="-1" id="line-'+pos+'"'}><h3>${line.label}<span>${info}</span>${bookId?extras.star(bookId+'/'+pos):''}</h3>${quote(line.text,line.guide,'原文')}</div>`;
   }
   function diagram(g, label, moving = []) {
     return `<div class="diagram"><div class="overline">${label} · 第 ${g.id} 卦</div>${graph(g,moving,true)}<h2>${g.fullName}</h2><p>${g.upper}上${g.lower}下</p></div>`;
   }
   function section(g, label, id) {
-    return `<section class="reading" id="${id}" tabindex="-1"><h2>${label} · ${g.name}<small>${g.keyword}</small></h2>
+    return `<section class="reading" id="${id}" tabindex="-1"><h2>${label} · ${g.name}<small>${g.keyword}</small>${label==='卦辞'?extras.star(g.id+'/-1'):''}</h2>
       ${quote(g.judgment,g.guide,'卦辞原文',g.meaning)}
     </section>`;
   }
@@ -302,8 +304,10 @@
       <h1 class="sr-only">${base.fullName}${next ? ' 变为 '+next.fullName : ' 静卦'}</h1>
       <div class="pair">${diagram(base,'本卦',moving)}
       ${next ? '<span class="transform">变为</span>'+diagram(next,'之卦') : ''}</div>
+      <div class="focus-line"><b>${base.keyword}</b>${base.focus}</div>
       <p class="summary">${next ? `<b>${tags}动</b>。${moving.length === 1 ? Yi.positions[moving[0]] + (values[moving[0]]===9?'由阳变阴':'由阴变阳') : '标红的' + '一两三四五六'[moving.length-1] + '条爻同时翻转阴阳'}，得到${next.fullName}。` : '这是静卦。六爻都没有变化，先读本卦的卦辞。'}</p>
       ${next?'<p class="reading-help">点红色动爻读爻辞，点虚线字词查释义。</p>':'<p class="reading-help">点原文中带虚线的字词可查释义。</p>'}
+      <div class="mini-tools"><button data-action="poster">生成海报</button><button data-action="redraw">调整卦画</button></div>
       <details class="audit"><summary>核对六爻　${values.join(' ')}</summary>
         <p>从初爻往上读，最下方是第一次。钱面按字、背归类，左右次序不影响合计。</p>
         <table><thead><tr><th>爻位</th><th>钱面组合</th><th>合计</th><th>本卦</th><th>变化</th></tr></thead>
@@ -311,7 +315,7 @@
         ${mode === '手录' ? '<button class="sub" data-action="edit">修改数字</button>' : ''}
       </details>
       ${contents(next ? {main:'卦象',base:'本卦',changes:'动爻',next:'之卦',thought:'自省'} : {main:'卦象',base:'卦辞',all:'爻辞',thought:'自省'})}
-      ${section(base,'本卦','base')}
+      ${section(base,'本卦','base')}${extras.extraReading(base,{base,next,moving,special})}
       ${next ? `<section class="reading" id="changes" tabindex="-1"><h2>动爻 <small>${moving.length} 爻</small></h2>
         <p class="hint">${moving.length > 1 ? '这里依次列出本卦所有动爻，供对照阅读。不同流派取辞有别。':'这一爻的阴阳发生了变化，读一读它在本卦中的爻辞。'}</p>
         ${special ? lineBlock(special, '六爻皆变 · 附辞') : ''}
@@ -329,6 +333,7 @@
   function library() {
     return `<section class="library">${title('六十四卦')}
       <label class="search">${icon('search')}<input id="search" type="search" value="${escape(query)}" aria-label="查找卦名、拼音、卦序、关键词或原文" placeholder="搜卦名、拼音、卦序或原文" maxlength="120" enterkeyhint="search" autocomplete="off"></label>
+      <div class="mini-tools"><a href="#matrix">六十四卦矩阵 · 认卦练习</a></div>
       <p class="search-tips">试试<button data-action="suggest" data-value="乾卦初九">乾卦初九</button>、<button data-action="suggest" data-value="潜龙勿用">潜龙勿用</button>或<button data-action="suggest" data-value="上坎下离">上坎下离</button></p>
       <div class="filters">
         <div class="parts">${['全部','上经','下经'].map(t=>`<button data-action="filter" data-value="${t}" aria-pressed="${t===filter}">${t}</button>`).join('')}</div>
@@ -354,9 +359,9 @@
       <h1 class="sr-only">${g.fullName}</h1><div class="pair">${diagram(g,'周易')}</div>
       <p class="reading-help">点原文中带虚线的字词可查释义。</p>
       ${contents({main:'卦象',base:'卦辞',lines:'爻辞',thought:'自省'},true)}
-      ${section(g,'卦辞','base')}
+      ${section(g,'卦辞','base')}${extras.extraReading(g)}
       <section class="reading" id="lines" tabindex="-1"><h2>逐爻读${g.name}</h2>
-      ${g.lines.map((line,i)=>lineBlock(line, Yi.positions[i],i)).join('')}${g.special ? lineBlock(g.special,'附辞',6) : ''}</section>
+      ${g.lines.map((line,i)=>lineBlock(line, Yi.positions[i],i,g.id)).join('')}${g.special ? lineBlock(g.special,'附辞',6,g.id) : ''}</section>
       ${reflect(g,bookTopic)}
       <div class="toolbar"><a href="#book/${g.id===1?64:g.id-1}">上一卦</a><a href="#library">六十四卦</a><a href="#book/${g.id===64?1:g.id+1}">下一卦</a></div>
       <p class="hint">白话为现代导读，供对照与自省。<a href="#guide">读法与来源</a></p></article>`;
@@ -395,11 +400,16 @@
   }
   function records() {
     return `<section class="paper history">${title('我的卦记')}
-      <p class="hint">只在本机记录保存时间和六个数字，不含问题。换设备前可以导出备份。</p>
+      <p class="hint">卦记只备份时间和六个数字，不含问题。笔记可单独导出，收藏仅保存在本机。</p>
+      ${extras.favorites()}
       <div class="backup"><button class="sub" data-action="export">导出备份</button><button class="sub" data-action="import">导入备份</button></div>
       <label class="search">${icon('search')}<input id="history-search" type="search" aria-label="搜索卦记" value="${escape(historyQuery)}" placeholder="搜卦名、拼音或六位数字"></label>
       <p id="journal-count" role="status"></p>
       <div id="history-list"></div></section>`;
+  }
+  function getNoteLabel(id) {
+    const n=extras.note(id);
+    return Object.values(n).some(Boolean)?'笔记'+(n.date?'<small>'+escape(n.date)+'</small>':'')+(n.tags?'<small>'+escape(n.tags)+'</small>':''):'写复盘';
   }
   function displayRecords() {
     const list = $('#history-list');
@@ -412,6 +422,7 @@
         return `<div class="record"><button data-action="open" data-id="${item.id}" data-value="${item.code}">${graph(base)}
           <span><b>${base.fullName} · ${next?'之'+next.name:'静卦'}</b>
           <small>${new Date(item.date).toLocaleString('zh-CN')}　${item.code}</small></span></button>
+          <button class="note-link" data-action="note" data-value="${item.id}">${getNoteLabel(item.id)}</button>
           <button data-action="remove" data-value="${item.id}">删除</button></div>`;
       }).join('') || (total ? '<p class="empty">没有匹配的卦记。<button data-action="clear-history">查看全部</button></p>' :
         '<div class="empty">还没有卦记。读完一卦后，点击“存入卦记”即可在这里回看。<p><a class="sub" href="#cast">回到起卦</a></p></div>');
@@ -500,14 +511,14 @@
     const scroll = page==='result' ? resultView?.scroll || 0 : page === 'library' && previousPage === 'book' ? libraryScroll : 0;
     previousPage = page;
     $('#cast-link').textContent = values.length === 6 ? '读卦' : '起卦';
-    const nav = page === 'book' ? 'library' : page === 'result' ? 'cast' : page;
+    const nav = ['book','matrix'].includes(page) ? 'library' : page === 'result' ? 'cast' : page;
     document.querySelectorAll('header a:not(.brand)').forEach(a => {
       if (a.hash === '#'+nav) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
     document.body.dataset.page = page;
     document.title = '观易 · '+(pages[page] || g.fullName);
     main.classList.toggle('large',largeText);
-    main.innerHTML = ({cast,result,guide,library,records,book:()=>bookPage(g)})[page]();
+    main.innerHTML = ({cast,result,guide,library,records,matrix:extras.matrix,book:()=>bookPage(g)})[page]();
     if (page === 'library') search();
     if (page === 'records') displayRecords();
     if (page === 'cast') $('#live').textContent='';
@@ -571,6 +582,11 @@
     if (!btn || busy) return;
     const {action, value} = btn.dataset;
     switch(action) {
+      case 'draw': case 'redraw':
+        extras.drawing(v=>{
+          values=v;mode='画卦';saved='';resultView=null;navigate('result');
+        },values);break;
+      case 'poster': extras.poster(read(values));break;
       case 'example':
         question = question && !prompts.includes(question) ? '' : pick(prompts.filter(p=>p!==question));
         btn.textContent = '示例';
@@ -635,11 +651,13 @@
         } catch (err) { notice(err.message); }
         break;
       case 'remove':
-        showDialog('删除这条卦记？', `<p>${escape(btn.closest('.record').querySelector('b').textContent)}<br>${escape(btn.closest('.record').querySelector('small').textContent)}</p><p>删除后无法从本机恢复。</p><div class="dialog-actions"><button data-action="close">取消</button><button class="primary" data-action="confirm-remove" data-value="${value}">确认删除</button></div>`); break;
+        showDialog('删除这条卦记？', `<p>${escape(btn.closest('.record').querySelector('b').textContent)}<br>${escape(btn.closest('.record').querySelector('small').textContent)}</p><p>删除后连同复盘笔记一起移除，无法从本机恢复。</p><div class="dialog-actions"><button data-action="close">取消</button><button class="primary" data-action="confirm-remove" data-value="${value}">确认删除</button></div>`); break;
+      default: extras.handle(action,value,btn);break;
       case 'confirm-remove':
         modal.close();
         try {
           const removed=journal.remove(value);
+          extras.forget(value);
           syncSaved();
           displayRecords(); notice(removed?'已删除这条卦记。':'这条卦记已不在本机。');
         } catch (err) {notice(err.message);}

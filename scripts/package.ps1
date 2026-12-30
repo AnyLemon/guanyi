@@ -37,6 +37,7 @@ try {
     $site = Get-Content -LiteralPath 'scripts/site.json' -Raw -Encoding utf8 | ConvertFrom-Json
     $runtime = @($site.static) + @($site.generated)
     $source = @('src','scripts','tests','data','docs','README.md','LICENSE','package.json','.gitattributes','.gitignore')
+    if (Test-Path -LiteralPath '.github/workflows/release.yml') { $source += '.github/workflows/release.yml' }
     Write-GuanyiArchive -BaseDir $dist -Items $runtime -Target (Join-Path $release '观易-网站.zip')
     Write-GuanyiArchive -BaseDir $project -Items $source -Target (Join-Path $release '观易-源码.zip')
     Get-ChildItem -LiteralPath $release -File | Select-Object Name,Length
