@@ -85,7 +85,7 @@
       snapshot = undefined;
     }
 
-    function page(query = '', limit = maxRows, filter, matchNote) {
+    function page(query = '', limit = maxRows, filter, matchNote, compare) {
       const data = read();
       const raw = normalize(query);
       const needle = raw.length > 1 && raw.endsWith('卦') ? raw.slice(0, -1) : raw;
@@ -111,6 +111,7 @@
         matches=data.rows.filter(row=>data.hits.has(row.code) || matchNote(idOf(row),raw));
       }
       if (filter) matches=matches.filter(row=>filter(idOf(row)));
+      if (compare) matches=matches.slice().sort((a,b)=>compare(idOf(a),idOf(b)));
       const rows = matches.slice(0, Math.max(0, limit)).map(withId);
       return {rows,total:data.rows.length,matched:matches.length};
     }

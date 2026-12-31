@@ -1,6 +1,6 @@
 {
   "name": "guanyi",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "license": "MIT",
   "description": "观易 · 三钱起卦和周易对读工具",
   "repository": "github:AnyLemon/guanyi",
@@ -14,7 +14,7 @@
     "start:ai": "node scripts/preview.mjs --model",
     "test": "npm run build && node --test \"tests/*.test.cjs\"",
     "pretest:browser": "npm run build && node scripts/review.cjs",
-    "test:browser": "node tests/browser.cjs && node tests/features.cjs && node tests/study-browser.cjs && node tests/lookup-browser.cjs && node tests/browser.cjs 观易-离线体验.html && node tests/features.cjs 观易-离线体验.html && node tests/study-browser.cjs 观易-离线体验.html && node tests/lookup-browser.cjs 观易-离线体验.html && node tests/journal-browser.cjs && node tests/backup-browser.cjs && node tests/portable.cjs && node tests/offline-browser.cjs && node tests/local-reader-browser.cjs && node tests/review-browser.cjs",
+    "test:browser": "node scripts/browser-tests.cjs",
     "review": "node scripts/build.mjs && node scripts/review.cjs"
   }
 }

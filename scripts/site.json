@@ -1,7 +1,7 @@
 {
   "static": [
-    "index.html", "style.css", "study.css", "seal.svg", "cash.webp", "landscape.webp",
-    "engine.js", "characters.js", "language.js", "library.js", "records.js", "notebook.js", "archive.js", "archive-view.js", "reading.js", "study-view.js", "extras.js", "install.js", "app.js",
+    "index.html", "style.css", "study.css", "entry.css", "seal.svg", "cash.webp", "landscape.webp",
+    "engine.js", "characters.js", "language.js", "library.js", "records.js", "notebook.js", "archive.js", "archive-view.js", "reading.js", "study-view.js", "progress.js", "entry.js", "extras.js", "install.js", "app.js",
     "app.webmanifest", "icon-192.png", "icon-512.png"
   ],
   "generated": ["book.js", "sw.js", "LICENSE.txt", "LICENSE-yijing-data.txt"]

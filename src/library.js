@@ -200,7 +200,23 @@
       const {label,text,index} = entry;
       return {label,text,index};
     }
-    return {find,matchText};
+    // Entering a reading needs an exact pair, never a fuzzy passage match.
+    function pair(input) {
+      if(typeof input!=='string' || input.length>80)return null;
+      const raw=simple(input.normalize('NFKC').replace(/\s/gu,''));
+      const parts=raw.split(/(?:之|变为?|→|->|=>)/);
+      if(parts.length!==2 || parts.some(s=>!s))return null;
+      function exact(s) {
+        const number=ordinal(s);
+        const name=s.replace(/卦$/,'');
+        const found=catalog.filter(row=>number===null?row.aliases.includes(name):row.g.id===number);
+        return found.length===1?found[0].g:null;
+      }
+      const base=exact(parts[0]);
+      const next=parts[1]==='静卦'?base:exact(parts[1]);
+      return base && next ? [base.id,next.id] : null;
+    }
+    return {find,matchText,pair};
   }
   const api = {create,pinyin,commentaries};
   root.YiLibrary = api;

@@ -77,3 +77,27 @@ test('每条爻辞与附辞均有可查字词、对应小象、独立例子和�
   assert.equal(examples.size,386);
   assert.equal(questions.size,386);
 });
+
+test('每份文字摘录含导读选中的全部经文和白话，四五爻动时单列之卦未变爻',()=>{
+  const {nextLines,focusTitle,summary}=require('../src/reading.js');
+  let four=0,five=0;
+  for(let n=0;n<4096;n++){
+    const values=Array.from({length:6},(_,i)=>6+((n>>(2*i))&3));
+    const r=read(values);
+    const text=summary(r,values);
+    for(const ref of priorities(r).items) {
+      assert.ok(text.includes(ref.line?ref.line.text:ref.g.judgment),values.join(''));
+      assert.ok(text.includes(ref.line?ref.line.guide:ref.g.meaning),values.join(''));
+    }
+    if(r.next) assert.ok(text.includes('取辞参考　'+focusTitle(r)));
+    const extra=nextLines(r);
+    if([4,5].includes(r.moving.length)){
+      if(r.moving.length===4)four++;else five++;
+      const expected=r.next.lines.filter((_,i)=>!r.moving.includes(i));
+      assert.deepEqual(extra.map(ref=>ref.line),expected);
+      assert.equal((text.match(/之卦未变爻 · /g)||[]).length,expected.length);
+      assert.ok(extra.every(ref=>ref.g===r.next));
+    }else{assert.deepEqual(extra,[]);assert.doesNotMatch(text,/之卦未变爻/);}
+  }
+  assert.equal(four,960);assert.equal(five,384);
+});

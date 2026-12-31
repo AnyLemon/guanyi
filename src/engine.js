@@ -45,7 +45,16 @@
       if (!base || (moving.length && !next)) throw new Error('未找到对应卦象。');
       return {base, next, moving, special: moving.length === 6 ? base.special || null : null};
     }
-    return {read};
+    // Reverse the two diagrams without a random draw. Equal diagrams are static.
+    const ids = new Map(book.map(g=>[g.id,g]));
+    function fromPair(baseId,nextId) {
+      if (!Number.isInteger(baseId) || !Number.isInteger(nextId) || !ids.has(baseId) || !ids.has(nextId))
+        throw Error('请选好本卦和之卦。没有变化时，请选静卦。');
+      const base=ids.get(baseId), next=ids.get(nextId);
+      return [...base.bits].map((bit,i)=>bit===next.bits[i] ?
+        (bit==='1'?7:8) : (bit==='1'?9:6));
+    }
+    return {read,fromPair};
   }
   const api = {names, positions, trigrams, lineName, toss, total, parse, create};
   if (typeof module === 'object' && module.exports) module.exports = api;

@@ -63,9 +63,10 @@ test('既济之震的摘要按初至上列出本卦三条动爻，情境沿用�
     '动爻 · ' + label + '　' + base.lines[i + 2].text,
     '白话　' + base.lines[i + 2].guide
   ]);
-  assert.deepEqual(parts.slice(5, -5), expected);
-  assert.deepEqual(parts.slice(-5, -1), [
+  assert.deepEqual(parts.slice(5, -6), expected);
+  assert.deepEqual(parts.slice(-6, -1), [
     '之卦 · 第 51 卦　' + next.judgment, '卦辞大意　' + next.meaning, '生活提示　' + next.guide,
+    '取辞参考　三爻动，对读两卦卦辞（既济 · 卦辞、震 · 卦辞）',
     '事业工作　' + source[63].work
   ]);
 });

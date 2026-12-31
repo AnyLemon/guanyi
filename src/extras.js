@@ -1,6 +1,6 @@
 'use strict';
 // Optional views. Questions and private notes never enter the poster renderer.
-function createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,download,notebook,read,displayRecords}) {
+function createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,download,notebook,read,refreshReviews,keepControl}) {
   const modal = $('#modal');
   const order = [...'乾兑离震巽坎艮坤'];
   const symbols = [...'天泽火雷风水山地'];
@@ -36,7 +36,8 @@ function createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,do
       <button data-action="script" data-value="hant" aria-pressed="${YiLanguage.isTraditional()}">繁體</button>
     </div>
     <label class="check"><input id="coin-sound" type="checkbox" ${sound?'checked':''}>掷币音效</label>
-    <p class="hint">偏好只保存在本机。声音默认关闭。</p><p id="pref-status" role="status"></p><section class="app-info" aria-label="版本与备份">
+    ${keepControl()}
+    <p class="hint">暂存默认关闭，重新起卦或存入卦记时清空。</p><p id="pref-status" role="status"></p><section class="app-info" aria-label="版本与备份">
       <b>观易 v${document.documentElement.dataset.version} · ${edition}</b>
       <p class="hint" id="offline-status">${window.GuanyiTutor?'研读服务须在本机运行。':$('link[rel=manifest]')?'当前从本地目录打开，未启用网站缓存。':'已包含经文和图片，可断网打开。'}</p>
       <div id="install-slot"></div>
@@ -132,7 +133,8 @@ function createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,do
     };
     $('#again').onclick=quiz;
   }
-  function poster({base,next,moving,special}){
+  function poster(reading){
+    const {base,next,moving,special}=reading;
     showDialog('卦象海报',`<p class="hint">仅包含卦象和阅读内容，不含问题、笔记或日期。</p><canvas id="poster" width="1080"></canvas><button class="primary" id="png">保存 PNG 图片</button>`);
     const canvas=$('#poster'),c=canvas.getContext('2d');
     const serif='"STKaiti","KaiTi","Songti SC","SimSun",serif';
@@ -154,6 +156,7 @@ function createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,do
     block('本卦 · '+base.keyword,base.judgment,base.focus);
     for(const line of [special,...moving.map(i=>base.lines[i])].filter(Boolean))block(line.label,line.text,line.guide);
     if(next)block('之卦 · '+next.keyword,next.judgment,next.focus);
+    for(const {line} of YiReading.nextLines(reading))block('之卦未变爻 · '+line.label,line.text,line.guide);
     canvas.height=Math.ceil(y+140);
     const bg=c.createLinearGradient(0,0,0,canvas.height);
     bg.addColorStop(0,'#f6e8ce');bg.addColorStop(.38,'#fffaf0');bg.addColorStop(1,'#f3e7d0');
@@ -208,15 +211,41 @@ function createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,do
     const code=id.split('-')[1];
     const name=read(Yi.parse(code)).base.fullName;
     showDialog('复盘 · '+name,`<form id="reflection-form" autocomplete="off">
-    <p class="hint">手写内容只在此浏览器明文保存，普通卦记备份不含笔记。删除卦记会同时删除笔记。</p>
-    <label>当时的理解<textarea name="idea" rows="3" maxlength="1600">${escape(n.idea)}</textarea></label>
-    <label>标签<input name="tags" maxlength="60" placeholder="如 工作、读书" value="${escape(n.tags)}"></label>
-    <label>计划复盘日期<input name="date" type="date" min="0001-01-01" max="9999-12-31" value="${escape(n.date)}"></label>
-    <label>后来的进展<textarea name="review" rows="3" maxlength="1600">${escape(n.review)}</textarea></label>
+    <p class="hint">笔记在本机明文保存，普通 JSON 不含笔记。删除卦记会同时删除笔记。</p>
+    <label>当时的理解<textarea name="idea" rows="3" maxlength="1600"></textarea></label>
+    <label>标签<input name="tags" maxlength="60" placeholder="如 工作、读书"></label>
+    <label>计划复盘日期<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
+    <div class="date-options" role="group" aria-label="快速设置复盘日期">
+      <button type="button" data-days="0">今天</button>
+      <button type="button" data-days="7">7 天后</button>
+      <button type="button" data-days="30">30 天后</button>
+      <button type="button" data-days="">清除</button>
+    </div>
+    <label>后来的进展<textarea name="review" rows="3" maxlength="1600"></textarea></label>
     <div class="dialog-actions"><button type="button" id="markdown">导出 Markdown</button><button class="primary">保存笔记</button></div><p id="note-error" role="alert"></p>
     <div id="discard-note" hidden><p>有尚未保存的修改，关闭会丢弃这份草稿。</p>
     <div class="dialog-actions"><button type="button" id="keep-editing">继续编辑</button><button type="button" id="discard">放弃修改</button></div></div></form>`);
     const form=$('#reflection-form');
+    // Assign form values as text. Parsing textarea content as HTML would
+    // remove a leading newline from a previously saved note.
+    for(const [key,value] of Object.entries(n))form.elements[key].value=value;
+    const date=form.elements.date;
+    const shortcuts=[...form.querySelectorAll('[data-days]')];
+    const reflectDate=()=>{
+      const now=new Date();
+      for(const button of shortcuts) {
+        const days=button.dataset.days;
+        if(days)button.setAttribute('aria-pressed',String(date.value===YiNotebook.afterDays(+days,now)));
+        else button.disabled=!date.value;
+      }
+    };
+    date.oninput=reflectDate;
+    shortcuts.forEach(button=>button.onclick=()=>{
+      const days=button.dataset.days;
+      date.value=days?YiNotebook.afterDays(+days):'';
+      reflectDate();
+    });
+    reflectDate();
     const fields=()=>Object.fromEntries(new FormData(form));
     const baseline=JSON.stringify(fields());
     const dirty=()=>baseline!==JSON.stringify(fields());
@@ -250,7 +279,7 @@ function createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,do
       try{
         notebook.save(id,data,original);
         archiveView.changed();
-        modal.close();displayRecords();notice('已更新本机笔记。');
+        modal.close();refreshReviews();notice('已更新本机笔记。');
       }catch(err){$('#note-error').textContent=err.message}
     };
   }

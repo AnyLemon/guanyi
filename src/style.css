@@ -676,3 +676,37 @@ dialog:has(.compare-notes){padding-block:22px}
  dialog:has(.app-info)>p{line-height:1.55;margin-block:7px}
  dialog:has(.app-info) .chips,dialog:has(.app-info) .check{margin-block:7px}
 }
+/* A saved reading opens the same note from either end of the result. */
+.end-actions .record-action{gap:6px}
+.result-tools .record-action[data-action=note]{font-weight:600}
+.history-shortcuts{position:relative}
+.history-shortcuts>[data-action=backups]{position:absolute;top:8px;right:0;color:var(--jade);min-height:44px;font-size:.9rem}
+.history-shortcuts .favorites>summary{max-width:calc(100% - 7em);min-height:44px}
+.history .backup-area{border-top:1px solid var(--edge);margin-top:24px;padding-top:20px}
+.history .backup-area h2{font-size:1.1rem;text-align:center}
+.history .backup-area .backup{margin-block:10px}
+.history .backup-area .basic-info{margin-bottom:14px}
+.note-filters .has-due:not([aria-pressed=true]),.record .note-link .state-due{color:var(--red);font-weight:600}
+.note-filters .has-due:not([aria-pressed=true]){border-color:var(--red)}
+#reflection-form .date-options{display:flex;gap:6px;margin:-5px 0 12px;flex-wrap:wrap}
+.date-options button{flex:1;min-width:54px;min-height:37px;color:var(--jade);border:1px solid var(--edge);font-size:.88rem;border-radius:5px}
+.date-options [aria-pressed=true]{background:var(--jade);color:var(--page)}
+.date-options button:disabled{opacity:.6}
+@media(max-width:440px){
+  .history .note-filters{grid-template-columns:.85fr 1fr 1.28fr 1fr}
+  .history-shortcuts>[data-action=backups]{font-size:.85rem}
+  .date-options button{font-size:.84rem}
+}
+@media print{
+  .history-shortcuts,.backup-area{display:none!important}
+}
+#journal-count{text-wrap:balance}
+@media(max-height:740px){
+  dialog:has(#reflection-form){padding-block:15px}
+  #reflection-form p.hint{line-height:1.55;font-size:.86rem;margin-block:8px}
+  #reflection-form :is(textarea,input){margin-block:4px 7px}
+  #reflection-form textarea{height:4.3em;min-height:4em}
+  #reflection-form .date-options{margin-block:0 7px}
+  #reflection-form .dialog-actions{margin-top:10px}
+  #note-error:empty{display:none}
+}

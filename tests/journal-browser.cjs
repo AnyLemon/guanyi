@@ -23,10 +23,11 @@ const action = (page, name) => page.locator('[data-action="' + name + '"]').firs
 const readRows = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
 const lengthIs = (page, n) => page.waitForFunction(count =>
   document.querySelectorAll('#history-list .record').length === count, n, {polling:30});
-const saved = (page, disabled) => page.waitForFunction(value => {
-  const buttons = [...document.querySelectorAll('[data-action="save"]')];
-  return buttons.length === 2 && buttons.every(button => button.disabled === value);
-}, disabled, {polling:30});
+const saved = (page, expected) => page.waitForFunction(value => {
+  const controls = [...document.querySelectorAll('.result .record-action')];
+  return controls.length===2 && controls.every(b=>!b.disabled && b.dataset.action===(value?'note':'save')) &&
+    (!value || (controls[0].dataset.value && controls[0].dataset.value===controls[1].dataset.value));
+}, expected, {polling:30});
 
 async function restore(page, data) {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), action(page,'import')]);

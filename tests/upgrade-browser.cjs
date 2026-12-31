@@ -1,5 +1,5 @@
 'use strict';
-// Optional end-to-end upgrade test against a locally supplied 1.3.x HTML file.
+// Optional end-to-end upgrade test against a locally supplied 1.3.x / 1.4.x HTML file.
 // A temporary copy replaces itself at a stable path. Neither input is modified.
 const pw=require(process.env.PW_MODULE||'playwright');
 const assert=require('node:assert/strict');
@@ -7,7 +7,7 @@ const fs=require('node:fs');
 const {resolve,join}=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {version}=require('../package.json');
-if(!process.argv[2])throw Error('请提供一份本地的 1.3.x 离线 HTML 文件路径。');
+if(!process.argv[2])throw Error('请提供一份本地的 1.3.x / 1.4.x 离线 HTML 文件路径。');
 const previous=resolve(process.argv[2]);
 const updated=resolve(process.argv[3]||'观易-离线体验.html');
 const pass='仅用于离线升级演练的临时口令';

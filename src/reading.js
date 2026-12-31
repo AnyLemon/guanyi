@@ -21,7 +21,18 @@
     if (literal) tokens.push({text:literal});
     return tokens;
   }
-  function summary({base,next,moving,special}, numbers, topic='general') {
+  // The full result, excerpts and posters already show the two judgments
+  // and the moving lines. Four or five changes also select lines of 之卦.
+  function nextLines(reading) {
+    return priorities(reading).items.filter(ref=>ref.g===reading.next && ref.line);
+  }
+  function focusTitle(reading) {
+    const {title,items}=priorities(reading);
+    const refs=items.map(({g,line})=>g.name+' · '+(line?line.label:'卦辞'));
+    return title+'（'+refs.join('、')+'）';
+  }
+  function summary(reading, numbers, topic='general') {
+    const {base,next,moving,special}=reading;
     const lines = [
       '观易 · '+base.fullName+(next?' 之 '+next.fullName:'（静卦）'),
       '初爻至上爻　'+numbers.join(' '),
@@ -33,7 +44,13 @@
       const line = base.lines[i];
       lines.push('动爻 · '+line.label+'　'+line.text, '白话　'+line.guide);
     }
-    if (next) lines.push('之卦 · 第 '+next.id+' 卦　'+next.judgment, '卦辞大意　'+next.meaning, '生活提示　'+next.guide);
+    if (next) {
+      lines.push('之卦 · 第 '+next.id+' 卦　'+next.judgment, '卦辞大意　'+next.meaning, '生活提示　'+next.guide);
+      for(const {line} of nextLines(reading)) {
+        lines.push('之卦未变爻 · '+line.label+'　'+line.text,'白话　'+line.guide);
+      }
+      lines.push('取辞参考　'+focusTitle(reading));
+    }
     lines.push((Object.hasOwn(scenarios,topic) ? scenarios[topic] : '综合')+'　'+ passage(base,topic),'仅供《周易》阅读与自省。');
     return lines.join('\n\n');
   }
@@ -83,7 +100,7 @@
     }
     return steps;
   }
-  const api = {scenarios,passage,terms,summary,relatives,selection,priorities,position,frames};
+  const api = {scenarios,passage,terms,summary,relatives,selection,priorities,position,frames,nextLines,focusTitle};
   if (typeof module==='object' && module.exports) module.exports=api;
   else root.YiReading=api;
 })(globalThis);

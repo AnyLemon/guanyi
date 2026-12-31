@@ -1,0 +1,56 @@
+/* Numeric and named entry share the same dialog and action row. */
+.entry-tabs,.pair-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.entry-tabs{margin:15px 0 10px;gap:0;border-bottom:1px solid var(--edge)}
+.entry-tabs button{min-height:42px;color:var(--sub);border-bottom:2px solid transparent}
+.entry-tabs [aria-pressed=true]{font-weight:600;color:var(--red);border-color:currentColor}
+#entry-digits p,#entry-names p{margin-block:10px;line-height:1.7;font-size:.94rem}
+#entry-names label{display:block;color:var(--sub);min-width:0}
+#pair-text,.pair-fields select{
+  width:100%;display:block;background:transparent;color:var(--ink);min-height:44px;
+  margin:4px 0 12px;padding:7px 10px;border-radius:5px;border:1px solid var(--edge);font-size:1rem
+}
+.pair-fields select{font-family:inherit;padding-inline:5px}
+#pair-text:focus,.keep-progress input:focus-visible{outline:2px solid var(--jade)!important;outline-offset:2px}
+#pair-preview{text-align:center;line-height:1.65;color:var(--sub);font-size:.9rem;background:#9970320b;border-block:1px solid var(--edge);padding:12px 6px}
+#pair-preview>b{font:600 1.25rem/1.5 var(--song);color:var(--jade)}
+#pair-preview .slots{margin-block:8px;font-size:.84rem}
+#pair-preview .slots b{display:block;font-size:1.12rem}
+#pair-preview .is-moving{color:var(--red)}
+.keep-progress{display:flex;align-items:center;justify-content:center;gap:0 9px;flex-wrap:wrap;line-height:1.5;margin-top:8px}
+.keep-progress label{color:var(--jade);display:flex;align-items:center;gap:7px;cursor:pointer;min-height:40px;font-size:.9rem}
+.keep-progress input{width:17px;height:17px;accent-color:#21564e;flex:none;margin:0}
+.keep-progress small{font-size:.8rem;color:var(--sub)}
+.keep-progress span:not(:empty){color:var(--red);flex-basis:100%;font-size:.88rem}
+.keep-progress span:empty{display:none}
+.saved-entry{width:min(94%,380px);background:var(--page);border:1px solid var(--edge);border-radius:10px;padding:27px 16px 13px;margin:32px auto}
+.saved-entry b{font:600 1.23rem/1.6 var(--song)}
+.saved-entry p{margin:12px 0 18px;letter-spacing:.08em}
+.saved-entry button{margin:6px auto;min-height:44px}
+@media(max-width:400px){
+  .pair-fields{gap:7px}
+  .pair-fields select{padding-inline:3px;font-size:.91rem}
+}
+@media(max-width:355px){
+  .pair-fields{grid-template-columns:1fr;gap:0}
+  #entry-names .pair-fields label{display:flex;gap:10px;align-items:center}
+  .pair-fields select{flex:1;min-width:0;margin:3px auto 8px;font-size:1rem}
+  .keep-progress label{min-height:34px}
+}
+@media(max-height:700px){
+  dialog:has(#manual-form),dialog:has(#reflection-form){
+    max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);padding-block:14px
+  }
+  dialog:has(#manual-form) h2,dialog:has(#reflection-form) h2{font-size:1.26rem}
+  dialog:has(#manual-form) .dismiss,dialog:has(#reflection-form) .dismiss{top:5px;outline-offset:0}
+  .entry-tabs{margin-block:6px}
+  .entry-tabs button{min-height:37px}
+  #manual-form .dialog-actions,.keep-progress{margin-top:6px}
+  #manual-form .slots,#manual-form p{margin-block:6px}
+  #pair-preview{padding:6px 2px}
+  #pair-preview>b{font-size:1.1rem}
+  #pair-text{margin-bottom:6px}
+  #entry-hint{margin-top:7px}
+  #digits{padding-block:6px;margin-block:4px 6px}
+  #manual-form .manual-keys button{min-height:68px;line-height:1.45}
+}
+@media print{.keep-progress,.saved-entry{display:none!important}}
