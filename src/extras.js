@@ -268,8 +268,12 @@ function createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,do
       case 'star':
         if(put('star.'+value,starred(value)?null:'1')){
           archiveView.changed();
-          btn.setAttribute('aria-pressed',String(starred(value)));
-          btn.textContent=starred(value)?'★ 已收藏':'☆ 收藏';
+          const selected=starred(value);
+          for(const star of document.querySelectorAll('.star')){
+            if(star.dataset.value!==value)continue;
+            star.setAttribute('aria-pressed',String(selected));
+            star.textContent=selected?'★ 已收藏':'☆ 收藏';
+          }
         }break;
     }
   }

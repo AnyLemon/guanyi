@@ -21,6 +21,7 @@
   const archiveView=createArchiveView({$,local,journal,read,showDialog,notice,download,refresh:resetRecords});
   let pendingRemoval, noteFilter='all';
   const extras=createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,download,notebook,read,displayRecords});
+  const study=createStudy({$,local,showDialog,notice,withTerms,goToText,scheduleSection});
   let values = [], coins = [2,3,2], question = '', saved = '', busy = false, timer;
   let mode = '投掷', query = '', filter = '全部', upper = '', lower = '', libraryScroll = 0, previousPage = '';
   let topic = 'general', bookTopic = 'general', historyQuery = '', visibleRecords = 16;
@@ -42,6 +43,7 @@
     else location.hash = page;
   }
   function reset() {
+    study.reset();
     values = []; coins = [2,3,2]; question = ''; saved = ''; mode = '投掷'; topic = 'general'; resultView = null;
     navigate('cast');
   }
@@ -155,7 +157,7 @@
       notice('卦画没有变化。');
       return;
     }
-    values=updated; mode=source; saved=''; resultView=null;
+    study.reset();values=updated; mode=source; saved=''; resultView=null;
     navigate('result');
   }
   function manual(code = '') {
@@ -226,15 +228,19 @@
       modal.close(); editValues(updated,'手录');
     };
   }
-  function quote(text, guide, label, meaning) {
-    const original = YiReading.terms(text,Vocabulary).map(t => t.meaning
+  function withTerms(text){
+    return YiReading.terms(text,Vocabulary).map(t => t.meaning
       ? `<button class="term" data-action="word" data-value="${t.text}" aria-label="查阅${t.text}的字词提示">${t.text}</button>` : t.text).join('');
+  }
+  function quote(text, guide, label, meaning) {
+    const original=withTerms(text);
     return `<div class="quote"><div class="classics"><small>${label}</small><p>${original}</p></div>
       ${meaning ? '<div class="modern meaning"><small>卦辞大意</small><p>'+meaning+'</p></div>' : ''}
       <div class="modern${meaning?' example-note':''}"><small>${meaning?'生活提示':'白话提示'}</small><p>${guide}</p></div></div>`;
   }
-  function lineBlock(line, info='', pos=null, bookId=null) {
-    return `<div class="line-block" ${pos===null ? '' : 'tabindex="-1" id="line-'+pos+'"'}><h3>${line.label}<span>${info}</span>${bookId?extras.star(bookId+'/'+pos):''}</h3>${quote(line.text,line.guide,'原文')}</div>`;
+  function lineBlock(g, index, info='', anchor=true) {
+    const line=index===6?g.special:g.lines[index], pos=anchor?index:null;
+    return `<div class="line-block" ${pos===null ? '' : 'tabindex="-1" id="line-'+pos+'"'}><h3>${line.label}<span>${info}</span>${extras.star(g.id+'/'+index)}</h3>${quote(line.text,line.guide,'原文')}${study.note(g,index)}</div>`;
   }
   function diagram(g, label, moving = []) {
     return `<div class="diagram"><div class="overline">${label} · 第 ${g.id} 卦</div>${graph(g,moving,true)}<h2>${g.fullName}</h2><p>${g.upper}上${g.lower}下</p></div>`;
@@ -263,7 +269,7 @@
   function updateSection() {
     activeFrame = null;
     const nav = $('.reader-nav');
-    if (!nav) return;
+    if (!nav || !nav.getClientRects().length) return;
     const items = nav.querySelectorAll('[data-action="section"]');
     let current = items[0];
     for (const btn of items) {
@@ -301,18 +307,20 @@
   }
   function allLines(g) {
     return `<details class="all-lines"><summary>查看${g.name}卦全部爻辞与白话</summary>
-      ${g.lines.map((l,i)=>lineBlock(l, Yi.positions[i])).join('')}${g.special ? lineBlock(g.special, '附辞') : ''}</details>`;
+      ${g.lines.map((l,i)=>lineBlock(g,i,Yi.positions[i],false)).join('')}${g.special ? lineBlock(g,6,'附辞',false) : ''}</details>`;
   }
   function result() {
     if (values.length !== 6) return cast();
-    const {base, next, moving, special} = read(values);
+    const reading=read(values);
+    const {base,next,moving,special}=reading;
     const tags = moving.map(i => base.lines[i].label).join('、');
-    return `<article class="paper result">
+    return `<article class="paper result" data-depth="${study.depth()}">
       <div class="toolbar result-tools"><button data-action="reset">${icon('history')}重新起卦</button>
       <span class="grow"></span>
       <button data-action="copy">${icon('copy')}摘录</button>
       <button class="print-link" data-action="print">${icon('print')}打印</button>
       <button data-action="save" ${saved?'disabled':''}>${icon('save')}${saved?'已存入卦记':'存入卦记'}</button></div>
+      ${study.choices()}
       ${mode==='示例'?'<div class="demo">示例卦 · 9 7 7 7 7 7　<button data-action="edit">改一爻试试</button></div>':''}
       ${question ? '<p class="asked" translate="no">'+escape(question)+'</p>':''}
       <h1 class="sr-only">${base.fullName}${next ? ' 变为 '+next.fullName : ' 静卦'}</h1>
@@ -321,7 +329,9 @@
       <div class="focus-line"><b>${base.keyword}</b>${base.focus}</div>
       <p class="summary">${next ? `<b>${tags}动</b>。${moving.length === 1 ? Yi.positions[moving[0]] + (values[moving[0]]===9?'由阳变阴':'由阴变阳') : '标红的' + '一两三四五六'[moving.length-1] + '条爻同时翻转阴阳'}，得到${next.fullName}。` : '这是静卦。六爻都没有变化，先读本卦的卦辞。'}</p>
       ${next?'<p class="reading-help">点红色动爻读爻辞，点虚线字词查释义。</p>':'<p class="reading-help">点原文中带虚线的字词可查释义。</p>'}
-      <div class="mini-tools"><button data-action="poster">生成海报</button><button data-action="redraw">调整卦画</button></div>
+      ${study.brief(reading)}
+      ${study.walk(reading)}
+      <div class="mini-tools">${next?'<button data-action="demonstrate">演示变化</button>':''}<button data-action="poster">生成海报</button><button data-action="redraw">调整卦画</button></div>
       <details class="audit"><summary>核对六爻　${values.join(' ')}</summary>
         <p>从初爻往上读，最下方是第一次。钱面按字、背归类，左右次序不影响合计。</p>
         <table><thead><tr><th>爻位</th><th>钱面组合</th><th>合计</th><th>本卦</th><th>变化</th></tr></thead>
@@ -332,8 +342,8 @@
       ${section(base,'本卦','base')}${extras.extraReading(base,{base,next,moving,special})}
       ${next ? `<section class="reading" id="changes" tabindex="-1"><h2>动爻 <small>${moving.length} 爻</small></h2>
         <p class="hint">${moving.length > 1 ? '这里依次列出本卦所有动爻，供对照阅读。不同流派取辞有别。':'这一爻的阴阳发生了变化，读一读它在本卦中的爻辞。'}</p>
-        ${special ? lineBlock(special, '六爻皆变 · 附辞') : ''}
-        ${moving.map(i=>lineBlock(base.lines[i],Yi.positions[i]+' · '+type(values[i])+'变'+type(values[i]+1),i)).join('')}
+        ${special ? lineBlock(base,6,'六爻皆变 · 附辞') : ''}
+        ${moving.map(i=>lineBlock(base,i,Yi.positions[i]+' · '+type(values[i])+'变'+type(values[i]+1))).join('')}
       </section>${section(next,'之卦','next')}` : ''}
       <div id="all" tabindex="-1">${allLines(base)}${next?allLines(next):''}</div>
       ${reflect(base,topic)}
@@ -375,7 +385,7 @@
       ${contents({main:'卦象',base:'卦辞',lines:'爻辞',thought:'自省'},true)}
       ${section(g,'卦辞','base')}${extras.extraReading(g)}
       <section class="reading" id="lines" tabindex="-1"><h2>逐爻读${g.name}</h2>
-      ${g.lines.map((line,i)=>lineBlock(line, Yi.positions[i],i,g.id)).join('')}${g.special ? lineBlock(g.special,'附辞',6,g.id) : ''}</section>
+      ${g.lines.map((line,i)=>lineBlock(g,i,Yi.positions[i])).join('')}${g.special ? lineBlock(g,6,'附辞') : ''}</section>
       ${reflect(g,bookTopic)}
       <div class="toolbar"><a href="#book/${g.id===1?64:g.id-1}">上一卦</a><a href="#library">六十四卦</a><a href="#book/${g.id===64?1:g.id+1}">下一卦</a></div>
       <p class="hint">白话为现代导读，供对照与自省。<a href="#guide">读法与来源</a></p></article>`;
@@ -395,10 +405,12 @@
       <p>六次结果由下往上排，第一爻在最下方，叫初爻，第六爻在最上方，叫上爻。下面三条组成下卦，上面三条组成上卦。卦名先说上卦，再说下卦。比如水火既济，上坎为水，下离为火。</p>
       <p>经文的爻名用“九”代表阳、“六”代表阴。例如初九是最下面的阳爻。掷到 7 也是阳爻，爻名仍用“九”。</p>
       <h2>读卦时，先读哪一句？</h2>
+      <p>结果上方可选“简明”“标准”或“研读”。点“分步读卦”可以一步一步看。静卦有三步，有变化时有五步。简明模式点红色动爻会展开标准解读。研读模式会展开取辞依据、传文与逐爻提示。</p>
       <p><b>读本卦。</b>六次掷出的原始图形叫本卦。卦辞概括全卦，没有动爻时，可以只读这里。</p>
       <p><b>找动爻。</b>6 和 9 是动爻。看朱红的线，按位置找本卦中对应的爻辞。多爻变化时，这里从初到上逐条列出，方便对读。不同传统有不同的取辞方法。</p>
       <p><b>对照之卦。</b>把所有动爻的阴阳同时翻转，就得到之卦，也叫变卦。对照两幅卦画，看局面换了一个角度会怎样。六次全是 9 或全是 6 时，另列乾卦用九或坤卦用六。</p>
       <h2>怎样快速读到想看的内容？</h2>
+      <p>“演示变化”按从下到上逐一展示翻转过程，中间图形只用于观察。取辞提示参考<a href="https://zh.wikisource.org/zh-hant/易學啟蒙通釋_(四庫全書本)/卷下" target="_blank" rel="noreferrer">《易学启蒙通释》卷下</a>，三爻动时并读两卦。爻辞下可对读小象，了解爻位。生活举例和自省问题是现代联想，供思考。</p>
       <p>读卦时，用分段导航切换卦象、卦辞、动爻和自省。点“大字”可放大正文，再点一次恢复。到“六十四卦”搜“乾卦初九”或“潜龙勿用”，点结果可直接读到原句和白话。搜“六二”查爻名，搜“62”查第六十二卦。也可搜“天行健”“乾卦彖传”或“乾小象初九”，直接定位传文。</p>
       <h2>怎样理解白话和字词？</h2>
       <p>经文以简体标点本展示。“卦辞大意”选取一种读法解释原句，古字和断句有时另有解释。“生活提示”和自省问题是现代联想。爻辞下的白话提示兼顾字面和生活中的用法。点动爻可以跳到爻辞，点原文里带虚线的字词可以查词义。多义词须结合上下文。情境提示按本卦和你选择的主题显示，供你对照自己的处境。问题不会改变掷币结果，也不会交给模型分析。请把这里当作阅读与自省的工具，重要决定仍应依据事实和专业意见。</p>
@@ -576,7 +588,10 @@
     document.title = '观易 · '+(pages[page] || g.fullName);
     main.classList.toggle('large',largeText);
     main.innerHTML = ({cast,result,guide,library,records,matrix:extras.matrix,book:()=>bookPage(g)})[page]();
-    if (page === 'result') window.GuanyiTutor?.mount($('#thought'),values.join(''));
+    if (page === 'result') {
+      study.mount(read(values));
+      window.GuanyiTutor?.mount($('#thought'),values.join(''));
+    }
     if (page === 'library') search();
     if (page === 'records') displayRecords();
     if (page === 'cast') $('#live').textContent='';
@@ -638,7 +653,7 @@
     showDialog('重新起卦', '<p>当前问题和投掷进度将清空，已保存的卦记会保留。</p><div class="dialog-actions"><button data-action="close">取消</button><button data-action="confirm-reset" class="primary">重新开始</button></div>');
   }
   function recall(code, source, id) {
-    values = Yi.parse(code); question = ''; mode = source; topic = 'general';
+    study.reset();values = Yi.parse(code); question = ''; mode = source; topic = 'general';
     resultView = null;
     saved = source === '卦记' ? id : ''; syncSaved(); navigate('result');
   }
@@ -667,7 +682,19 @@
         $('#reflection').textContent=YiReading.passage(Book[Number(panel.dataset.id)-1],value);
         break;
       }
-      case 'jump': goToText($('#line-'+value),true); break;
+      case 'depth': study.setDepth(value); break;
+      case 'expand-reading': study.full();goToText($('#base'));break;
+      case 'trace-guide':case 'demonstrate':study.demonstrate(read(values));break;
+      case 'jump': {
+        study.full();
+        const target=$('#line-'+value);
+        const section=target.closest('#changes');
+        if(section && section.offsetHeight+66<=innerHeight){
+          goToText(section);
+          target.focus({preventScroll:true});
+        }else goToText(target,target.offsetHeight<innerHeight-110);
+        break;
+      }
       case 'font': changeFont(btn); break;
       case 'section':
         if (value==='all') $('#all details').open=true;

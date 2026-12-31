@@ -42,20 +42,48 @@
     const b=g.bits;
     return [find(b.slice(1,4)+b.slice(2,5)),find([...b].map(x=>1-x).join('')),find([...b].reverse().join(''))];
   }
-  function selection({base,next,moving,special}) {
+  // The step-by-step guide and the full reading share one set of references.
+  // Index -1 is a judgment, 0..5 are lines and 6 is a separate Qian/Kun text.
+  function priorities({base,next,moving,special}) {
     const fixed=[0,1,2,3,4,5].filter(i=>!moving.includes(i));
-    const quote=(g,i)=> g.name+' · '+ (i===undefined ? g.judgment : g.lines[i].label+'　'+g.lines[i].text);
+    const ref=(g,index=-1)=>({g,index,line:index===6?g.special:g.lines[index]});
+    const pick=(title,...items)=>({title,items});
     switch(moving.length) {
-      case 0: return ['静卦，读本卦卦辞',base.judgment];
-      case 1: return ['一爻动，读本卦动爻',quote(base,moving[0])];
-      case 2: return ['二爻动，先看本卦较上的动爻，再对照另一爻',...moving.slice().reverse().map(i=>quote(base,i))];
-      case 3: return ['三爻动，对读两卦卦辞',base.judgment,next.judgment];
-      case 4: return ['四爻动，读之卦两条未变爻，以下爻为主',...fixed.map(i=>quote(next,i))];
-      case 5: return ['五爻动，读之卦未变的一爻',quote(next,fixed[0])];
-      case 6: return special ? ['六爻皆动，读'+base.name+'卦'+special.label,special.text] : ['六爻皆动，读之卦卦辞',next.judgment];
+      case 0:return pick('静卦，读本卦卦辞',ref(base));
+      case 1:return pick('一爻动，读本卦动爻',ref(base,moving[0]));
+      case 2:return pick('二爻动，先看本卦较上的动爻，再对照另一爻',ref(base,moving[1]),ref(base,moving[0]));
+      case 3:return pick('三爻动，对读两卦卦辞',ref(base),ref(next));
+      case 4:return pick('四爻动，读之卦两条未变爻，以下爻为主',...fixed.map(i=>ref(next,i)));
+      case 5:return pick('五爻动，读之卦未变的一爻',ref(next,fixed[0]));
+      case 6:return special?pick('六爻皆动，读'+base.name+'卦'+special.label,ref(base,6)):
+        pick('六爻皆动，读之卦卦辞',ref(next));
     }
   }
-  const api = {scenarios,passage,terms,summary,relatives,selection};
+  function selection(reading) {
+    const {title,items}=priorities(reading);
+    return [title,...items.map(({g,line,index})=>!line?g.judgment:index===6?line.text:
+      g.name+' · '+line.label+'　'+line.text)];
+  }
+  function position(g,i){
+    if(i===6)return g.name+'卦的附辞，六爻全部变化时参读。它不占第七个爻位。';
+    const group=i<3?'下卦'+g.lower:'上卦'+g.upper;
+    const level=['最下方','中间','最上方'][i%3];
+    const role=['从这里起步，留心最初的迹象。','处在下卦的中位，可以观察内部如何协调。',
+      '下卦到此结束，再往上就进入上卦。','刚进入上卦，留意处境发生了什么变化。',
+      '处在上卦的中位，可以想想如何统筹各方。','全卦到此结束，回看事情怎样收尾。'][i];
+    return g.lines[i].label+'是'+(g.bits[i]==='1'?'阳爻':'阴爻')+'，在'+group+'的'+level+'。'+role;
+  }
+  // Rendering frames change one stroke at a time. Intermediate diagrams are
+  // never treated as a new reading or written into the user's six numbers.
+  function frames({base,moving}){
+    const bits=[...base.bits], steps=[{bits:base.bits,index:null}];
+    for(const index of moving){
+      bits[index]=bits[index]==='1'?'0':'1';
+      steps.push({bits:bits.join(''),index});
+    }
+    return steps;
+  }
+  const api = {scenarios,passage,terms,summary,relatives,selection,priorities,position,frames};
   if (typeof module==='object' && module.exports) module.exports=api;
   else root.YiReading=api;
 })(globalThis);
