@@ -18,9 +18,9 @@
     return [base,next].filter(Boolean).flatMap(g => [g.fullName, g.name, YiLibrary.pinyin(g.id), YiLibrary.pinyin(g.id).normalize('NFD').replace(/\p{M}/gu,'')]);
   });
   const notebook=YiNotebook.create(local,journal);
-  const archiveView=createArchiveView({$,local,journal,showDialog,notice,download,refresh:resetRecords});
+  const archiveView=createArchiveView({$,local,journal,read,showDialog,notice,download,refresh:resetRecords});
   let pendingRemoval, noteFilter='all';
-  const extras=createExtras({$,local,showDialog,notice,escape,graph,bar,download,notebook,read,displayRecords});
+  const extras=createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,download,notebook,read,displayRecords});
   let values = [], coins = [2,3,2], question = '', saved = '', busy = false, timer;
   let mode = '投掷', query = '', filter = '全部', upper = '', lower = '', libraryScroll = 0, previousPage = '';
   let topic = 'general', bookTopic = 'general', historyQuery = '', visibleRecords = 16;
@@ -147,6 +147,7 @@
   function showDialog(name, body) {
     modal.innerHTML = `<button class="dismiss" data-action="close" aria-label="关闭">${icon('close')}</button><h2 id="modal-title">${name}</h2>${body}`;
     modal.showModal();
+    modal.scrollTop=0;
   }
   function editValues(updated, source) {
     if (updated.join('') === values.join('')) {
@@ -418,7 +419,8 @@
       <p class="hint basic-info">JSON 仅含时间和爻值。</p>
       <details class="more-read private-backup"><summary>加密备份 · 含笔记和收藏</summary>
         <p>卦记和笔记保存在当前浏览器。移动离线版或换设备前，可用口令备份卦记、笔记和收藏。两种备份均不含起卦时填写的问题。</p>
-        ${YiArchive.available()?'<div class="backup"><button class="sub" data-action="seal">加密导出</button><button class="sub" data-action="unseal">解密恢复</button></div>':'<p>'+YiArchive.unsupported+'</p>'}
+        <p class="hint" data-receipt></p>
+        ${YiArchive.available()?'<div class="backup"><button class="sub" data-action="seal">加密导出</button><button class="sub" data-action="inspect">只检查文件</button><button class="sub" data-action="unseal">解密恢复</button></div>':'<p>'+YiArchive.unsupported+'</p>'}
       </details>
       <label class="search">${icon('search')}<input id="history-search" type="search" aria-label="搜索卦记" value="${escape(historyQuery)}" placeholder="搜卦名、爻值或标签"></label>
       <div class="chips note-filters" role="group" aria-label="按复盘状态筛选">
@@ -438,6 +440,7 @@
     return YiNotebook.hasContent(n)?'<span>'+state+'</span>'+(n.date?'<small>'+escape(n.date)+'</small>':'')+(n.tags?'<small translate="no">'+escape(n.tags)+'</small>':''):'写复盘';
   }
   function displayRecords() {
+    archiveView.update();
     const list = $('#history-list');
     try {
       const today=YiNotebook.day();
@@ -542,17 +545,9 @@
       message.textContent='文字已选中，请用系统的复制功能，或选择“保存为文本”。';
     }
   }
-  $('#import-file').addEventListener('change', async e => {
-    const file = e.target.files[0]; e.target.value='';
-    if (!file) return;
-    try {
-      if (file.size>2097152) throw new Error('备份过大，请选择 2 MB 以内的 JSON 文件。');
-      const text=await file.text();
-      if (document.body.dataset.page!=='records') return;
-      const {added,skipped}=journal.importText(text);
-      resetRecords();
-      notice('已导入 '+added+' 条，跳过 '+skipped+' 条重复记录。');
-    } catch (err) { notice(err.message); }
+  $('#import-file').addEventListener('change',e=>{
+    const file=e.target.files[0];e.target.value='';
+    if(file)archiveView.plain(file);
   });
   function render(event) {
     if (event?.type==='hashchange' && extras.keepDraft()) {
@@ -602,6 +597,11 @@
         if (label) label.textContent = g.fullName+' · '+label.textContent;
         goToText(hit,false,true);
       }
+    }
+    if(page==='records' && id==='backup'){
+      const panel=$('.private-backup');panel.open=true;
+      panel.querySelector('summary').focus({preventScroll:true});
+      panel.scrollIntoView({block:'center'});
     }
     scheduleSection();
   }
@@ -681,7 +681,9 @@
         document.querySelectorAll('.note-filters button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
         displayRecords();break;
       case 'clear-history':resetRecords();$('#history-search').focus(); break;
-      case 'seal': case 'unseal': archiveView.open(action==='unseal');break;
+      case 'seal': case 'unseal': case 'inspect': archiveView.open(action);break;
+      case 'backups':
+        modal.close();navigate('records/backup');break;
       case 'more': visibleRecords+=16; displayRecords(); break;
       case 'export':
         try { download(journal.exportText(),'application/json','观易-卦记备份.json'); }
@@ -712,6 +714,7 @@
         if (saved || values.length !== 6) return;
         try {
           saved = journal.save(values.join('')).id;
+          archiveView.changed();
           historyQuery='';noteFilter='all';
           document.querySelectorAll('[data-action="save"]').forEach(el=>{el.disabled=true;el.textContent='已存入卦记';});
           notice('已保存在本机，未保存问题文字。');
@@ -726,6 +729,7 @@
         try {
           if (pendingRemoval?.id!==value) break;
           const removed=notebook.remove(value,pendingRemoval.note);
+          if(removed)archiveView.changed();
           notice(removed?'已删除这条卦记。':'这条卦记已不在本机。');
         } catch (err) {notice(err.message);}
         finally {pendingRemoval=null;syncSaved();displayRecords();}

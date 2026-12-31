@@ -1,6 +1,6 @@
 'use strict';
 // Optional views. Questions and private notes never enter the poster renderer.
-function createExtras({$,local,showDialog,notice,escape,graph,bar,download,notebook,read,displayRecords}) {
+function createExtras({$,local,archiveView,showDialog,notice,escape,graph,bar,download,notebook,read,displayRecords}) {
   const modal = $('#modal');
   const order = [...'乾兑离震巽坎艮坤'];
   const symbols = [...'天泽火雷风水山地'];
@@ -28,6 +28,7 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,noteb
   paint();
   media.addEventListener?.('change',paint);
   function settings(){
+    const edition=window.GuanyiTutor?'本机研读版':!$('link[rel=manifest]')?'单文件版':location.protocol==='file:'?'网站目录 · 本地文件':'网站版';
     showDialog('外观与声音',`<p>主题</p><div class="chips">${[['system','跟随系统'],['light','宣纸'],['dark','夜墨']].map(([k,v])=>`<button data-action="palette" data-value="${k}" aria-pressed="${k===theme}">${v}</button>`).join('')}</div>
     <p>显示字形</p>
     <div class="chips" role="group" aria-label="显示字形" translate="no">
@@ -35,7 +36,14 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,noteb
       <button data-action="script" data-value="hant" aria-pressed="${YiLanguage.isTraditional()}">繁體</button>
     </div>
     <label class="check"><input id="coin-sound" type="checkbox" ${sound?'checked':''}>掷币音效</label>
-    <p class="hint">偏好只保存在本机。声音默认关闭。</p><p id="pref-status" role="status"></p><div id="install-slot"></div><button class="primary" data-action="close">完成</button>`);
+    <p class="hint">偏好只保存在本机。声音默认关闭。</p><p id="pref-status" role="status"></p><section class="app-info" aria-label="版本与备份">
+      <b>观易 v${document.documentElement.dataset.version} · ${edition}</b>
+      <p class="hint" id="offline-status">${window.GuanyiTutor?'研读服务须在本机运行。':$('link[rel=manifest]')?'当前从本地目录打开，未启用网站缓存。':'已包含经文和图片，可断网打开。'}</p>
+      <div id="install-slot"></div>
+      <p class="hint" data-receipt></p>
+      <button class="sub" data-action="backups">管理卦记备份</button>
+    </section><button class="primary" data-action="close">完成</button>`);
+    archiveView.update();
     window.GuanyiInstall?.render();
     $('#coin-sound').onchange=e=>{
       sound=e.target.checked;
@@ -234,15 +242,14 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,noteb
       form.remove();
     },{once:true});
     $('#markdown').onclick=()=>{
-      const {idea,tags,date,review}=fields();
-      const safe=v=>v.replace(/[\\<>&\[\]()*_#\x60!]/g,'\\$&');
-      const label=YiLanguage.render;
-      download(`# ${label(name)} · ${code}\n\n${label('标签')}　${safe(tags)}\n\n## ${label('当时的理解')}\n\n${safe(idea)}\n\n## ${label('复盘')} ${date}\n\n${safe(review)}\n`,'text/markdown;charset=utf-8',YiLanguage.render('观易复盘-'+id+'.md'));
+      download(YiNotebook.markdown(name,code,fields(),YiLanguage.render),
+        'text/markdown;charset=utf-8',YiLanguage.render('观易复盘-'+id+'.md'));
     };
     form.onsubmit=e=>{
       e.preventDefault();const data=fields();
       try{
         notebook.save(id,data,original);
+        archiveView.changed();
         modal.close();displayRecords();notice('已更新本机笔记。');
       }catch(err){$('#note-error').textContent=err.message}
     };
@@ -260,6 +267,7 @@ function createExtras({$,local,showDialog,notice,escape,graph,bar,download,noteb
       case 'note':editNote(value);break;
       case 'star':
         if(put('star.'+value,starred(value)?null:'1')){
+          archiveView.changed();
           btn.setAttribute('aria-pressed',String(starred(value)));
           btn.textContent=starred(value)?'★ 已收藏':'☆ 收藏';
         }break;

@@ -66,8 +66,13 @@ mkdirSync(path('dist/'),{recursive:true});
 copyFileSync(path('LICENSE'),path('dist/LICENSE.txt'));
 copyFileSync(path('data/LICENSE-yijing-data.txt'),path('dist/LICENSE-yijing-data.txt'));
 const site = JSON.parse(readFileSync(path('scripts/site.json'), 'utf8'));
+const {version:release}=JSON.parse(readFileSync(path('package.json'),'utf8'));
+assert.match(release,/^\d+\.\d+\.\d+$/);
 for (const file of site.static) {
-  copyFileSync(path('src/'+file),path('dist/'+file));
+  if(file==='index.html'){
+    const html=readFileSync(path('src/index.html'),'utf8');
+    writeFileSync(path('dist/index.html'),html.replace('<html ',`<html data-version="${release}" `));
+  } else copyFileSync(path('src/'+file),path('dist/'+file));
 }
 writeFileSync(path('dist/book.js'), '// Based on yijing-data © 2026 guan, MIT. See LICENSE-yijing-data.txt\n' +
   'globalThis.Book = [\n' + book.map(g => JSON.stringify(g)).join(',\n') + '\n];\n' +

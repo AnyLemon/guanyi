@@ -58,7 +58,7 @@ test('合并时只补缺失的卦记、笔记和收藏，保护本机内容与�
   kv.set('unrelated','unrelated');
   kv.set('guanyi.theme','dark');
   const preview=archive.preview(data);
-  assert.deepEqual(preview,{added:1,notesAdded:1,conflicts:0,starsAdded:3});
+  assert.deepEqual(preview.counts,{added:1,notesAdded:1,conflicts:0,starsAdded:3});
   assert.equal(kv.size,2);
   archive.restore(data,preview);
   assert.deepEqual(archive.collect(),{...data,favorites:['1/-1','1/6','3/5']});
@@ -79,7 +79,7 @@ test('合并时只补缺失的卦记、笔记和收藏，保护本机内容与�
 test('备份字段白名单、收藏范围及日期校验，异常文件不落盘',()=>{
   const {archive,kv}=setup();
   for(const obj of [
-    null,{}, {...data,version:2}, {...data,records:[record,record]},
+    null,{}, {...data,version:2}, {...data,question:'未知字段'}, {...data,records:[{...record,extra:true}]}, {...data,records:[record,record]},
     {...data,favorites:['9/6']},{...data,favorites:['1/9']},
     {...data,records:[{...record,date:-1}]},{...data,records:[{...record,code:'123456'}]},
     ...[{date:'2027-02-29'},{tags:'a'.repeat(61)},{review:{}},{question:'不应有此字段'}]
@@ -102,4 +102,39 @@ test('导入中途无空间时回退本次写入，旧卦记和收藏保留',()=
     assert.throws(()=>archive.restore(data,archive.preview(data)),/空间不足/);
     assert.deepEqual(kv,original);
   }
+});
+
+test('只检查文件不依赖本机卦记，按实际时间范围统计有效笔记和收藏',()=>{
+  const {archive,store}=setup();
+  store.getItem=()=>{throw Error('禁止读取');};
+  const oldest=record.date-10*86400000;
+  assert.deepEqual(archive.inspect({...data,records:[data.records[0],{...record,date:oldest}]}),
+    {records:2,notes:1,favorites:3,oldest,newest:record.date});
+  assert.deepEqual(archive.inspect({...data,records:[]}),{records:0,notes:0,favorites:3,oldest:null,newest:null});
+  assert.throws(()=>archive.inspect({...data,favorites:['1/-1','1/-1']}),/不完整/);
+  assert.throws(()=>archive.preview(data),/存储权限/);
+});
+
+test('合并前再次核对具体冲突内容，同样的计数不能代替已确认的内容',()=>{
+  const {archive,store,journal,notebook,kv}=setup();
+  journal.importText(JSON.stringify([record]));
+  const local={...draft,review:'本机版本'};
+  notebook.save(id,local,null);
+  const summary=archive.preview(data);
+  assert.deepEqual(summary.differences,[{id,local,backup:draft}]);
+  notebook.save(id,{...local,review:'又有新进展'},store.getItem(key));
+  assert.deepEqual(archive.preview(data).counts,summary.counts);
+  const before=new Map(kv);
+  assert.throws(()=>archive.restore(data,summary),/重新预览/);
+  assert.deepEqual(kv,before);
+  const plan=archive.preview(data);
+  assert.equal(archive.restore(data,plan).starsAdded,3);
+  assert.equal(notebook.note(id).review,'又有新进展');
+});
+
+test('备份里的明文笔记副本保留用户的原始字形，标记符号按文字导出',()=>{
+  const text=Notes.markdown('乾为天','977777',{...draft,idea:'简繁並列\n[tag]<b> & *'});
+  assert.ok(text.includes('简繁並列'));
+  assert.ok(text.includes('\\[tag\\]\\<b\\> \\& \\*'));
+  assert.ok(!text.includes('<b>'));
 });

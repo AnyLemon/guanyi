@@ -32,6 +32,7 @@ async function restore(page, data) {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), action(page,'import')]);
   await chooser.setFiles({name:'观易-卦记备份.json', mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify(data))});
+  await page.click('#apply-json');
 }
 
 async function exportBackup(page) {

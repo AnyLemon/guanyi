@@ -33,9 +33,11 @@
 
 | 格式 | 包含内容 | 恢复方法 |
 |---|---|---|
-| 普通 JSON | 保存时间、六位爻值，明文 | 点“导入 JSON”，与旧版兼容，重复项跳过 |
-| 加密 .gybackup | 卦记、复盘笔记和经文收藏 | 展开“加密备份”，解密预览新增数量，确认后合并。冲突时保留本机笔记 |
+| 普通 JSON | 保存时间、六位爻值，明文 | 选“导入 JSON”，核对记录数和日期范围再确认。兼容旧版，跳过重复项 |
+| 加密 .gybackup | 卦记、复盘笔记和经文收藏 | 点“解密恢复”，核对内容并确认合并。冲突时保留本机版本，可逐条对照并另存备份里的笔记为明文 Markdown |
 | Markdown | 当前打开的一条复盘及爻值，明文 | 供自行阅读和保存，不支持批量导入 |
+
+点月亮图标可查看版本、离线状态和本浏览器最近一次生成加密文件的时间。后续修改会提示重新导出。浏览器无法确认下载是否成功，换设备前建议用“只检查文件”验证口令、文件格式、卦记日期范围和三类内容的数量。检查过程不合并数据，即使本机卦记无法读取也能使用。
 
 加密文件需要至少 12 个字符的独立口令，遗失无法恢复。口令不存入项目，默认上限为 16 MB。**浏览器里的记录仍为明文**，删除卦记会同时删除对应笔记。请勿把个人备份提交到公开仓库。
 
@@ -69,7 +71,7 @@ npm start
 | `npm run test:browser` | 用 Playwright 检查离线阅读、窄屏交互、加密迁移、网站更新、校对和本机研读流程 |
 | `pwsh -File scripts/package.ps1` | 使用 PowerShell 7 构建、测试，将单文件、网站和源码包写入 `release/` |
 
-浏览器回归测试是可选的。首次运行前执行 `npm install --no-save --package-lock=false playwright` 和 `npx playwright install chromium`。需要截图时设置 `GUANYI_SCREENSHOTS=1`，结果保存在 `test-results/`。
+浏览器回归测试是可选的。首次运行前执行 `npm install --no-save --package-lock=false playwright@1.56.1` 和 `npx playwright install chromium`。需要截图时设置 `GUANYI_SCREENSHOTS=1`，结果保存在 `test-results/`。
 
 ### 可选的本机模型研读
 

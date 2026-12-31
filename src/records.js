@@ -134,7 +134,7 @@
       return true;
     }
 
-    function importText(text) {
+    function planImport(text) {
       const incoming = parse(text, true);
       const data = read();
       const rows = data.rows.slice();
@@ -150,8 +150,15 @@
       if (added && rows.length > maxRows) {
         throw new Error('合并后超过 20000 条卦记，本次未导入。请先备份并清理卦记。');
       }
-      if (added) write(rows.sort(byDate), data);
-      return { added, skipped: incoming.length - added };
+      const sorted=incoming.sort(byDate);
+      const skipped=incoming.length-added;
+      return {
+        total:incoming.length, added, skipped, newest:sorted[0]?.date, oldest:sorted.at(-1)?.date,
+        commit(){
+          if (added) write(rows.sort(byDate),data);
+          return {added,skipped};
+        }
+      };
     }
 
     return {
@@ -162,7 +169,8 @@
       save,
       remove,
       exportText: () => JSON.stringify(read().rows, null, 2),
-      importText
+      planImport,
+      importText:text=>planImport(text).commit()
     };
   }
 

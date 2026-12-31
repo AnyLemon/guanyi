@@ -624,3 +624,55 @@ button.row:after{inset:0}
 .tutor p:empty,#pref-status:empty{display:none}
 .focus-line,.summary{text-wrap:balance}
 @media print{.tutor{display:none!important}}
+/* The archive inspector uses a single scrolling dialog, never nested panels. */
+dialog{max-height:90vh;max-height:90dvh;overscroll-behavior:contain;overflow:auto;overflow-wrap:anywhere}
+dialog h2{padding-inline-end:24px}
+dialog:has(.compare-notes){width:min(740px,94vw)}
+#reflection-form :is(input,textarea),#archive input{min-width:0;font-size:1rem}
+#reflection-form input[type=date]{min-height:42px}
+#archive input[type=file]{font-size:.89rem}
+#archive .archive-entry p,#archive-status,.file-report p,.app-info p{line-height:1.68}
+#archive .dialog-actions,.history .private-backup .backup{gap:8px;flex-wrap:wrap}
+#archive .dialog-actions button{min-height:44px}
+#archive .dialog-actions button:first-child{padding-inline:8px}
+.history .private-backup .hint{margin:8px 0;text-align:left}
+.app-info{border-block:1px solid var(--edge);padding:15px 0;margin:15px 0}
+.app-info b,.file-report b,.note-columns dt:first-child{color:var(--jade)}
+.app-info .more-read{border:0;padding:0}
+.app-info .more-read summary{padding:4px 0}
+.app-info p,.file-report p{margin:5px 0}
+.app-info [data-receipt]{margin:8px 0}
+.app-info .sub,.compare-notes .sub{padding:7px 12px;font-size:.9rem}
+.file-report{background:#797f5211;border-inline-start:3px solid var(--jade);padding:10px 14px;margin-top:14px}
+.file-report p,.compare-notes h3{font-size:.94rem}
+.file-report:not([hidden])+#archive-status{color:var(--ink)}
+.conflict-nav{display:flex;align-items:center;justify-content:space-between;gap:.25rem;border-top:1px solid var(--edge);padding-top:5px}
+.conflict-nav button{color:var(--jade);min-height:44px}
+.conflict-nav b{font-size:.92rem}
+.compare-notes h3{font-weight:500}
+.note-columns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px auto 18px}
+.note-columns dl{margin:0;min-width:0;background:#9773480e;border:1px solid var(--edge);padding:12px;border-radius:6px}
+.note-columns dt{font-size:.84rem;color:var(--sub);margin-top:8px}
+.note-columns dt:first-child{font-size:1.04rem;margin:0;font-weight:600}
+.note-columns dt.different{color:var(--red)}
+.note-columns dd{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+@media(max-width:540px){
+ .note-columns{grid-template-columns:1fr}
+ .history .private-backup .backup button{flex:auto;padding-inline:6px;font-size:.9rem;letter-spacing:0}
+ dialog:has(#archive) h2{font-size:1.3rem}
+ .compare-notes .sub{letter-spacing:0}
+}
+dialog:has(.app-info)>p,.app-info,.app-info + button{margin-block:9px}
+dialog:has(.app-info) .chips,dialog:has(.app-info) .check{margin-block:10px}
+dialog:has(.app-info) .app-info{padding-block:10px}
+dialog:has(.app-info)>button:last-child{margin-bottom:0}
+dialog:has(.compare-notes){padding-block:22px}
+.compare-notes .hint{margin:8px auto}
+#archive .dialog-actions{margin-top:15px}
+.file-report p{margin:3px 0}
+#archive-status{margin:9px 0}
+.note-columns dt{margin-top:5px}
+@media(max-height:680px){
+ dialog:has(.app-info)>p{line-height:1.55;margin-block:7px}
+ dialog:has(.app-info) .chips,dialog:has(.app-info) .check{margin-block:7px}
+}

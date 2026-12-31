@@ -10,7 +10,8 @@
     if(!container)return;
     const instructions=standalone()?'已在独立窗口中打开。':
       '浏览器支持时，可从菜单选择“安装应用”或“添加到主屏幕”。在 iPhone 上可查看 Safari 分享菜单。';
-    container.querySelector('p').textContent=state+' '+instructions;
+    document.querySelector('#offline-status').textContent=state;
+    container.querySelector('p').textContent=instructions;
     container.querySelector('button').hidden=!promptEvent || standalone();
   }
   function set(message) {state=message;display();}

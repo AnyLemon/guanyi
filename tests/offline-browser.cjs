@@ -55,7 +55,7 @@ async function run(browser,url) {
   await p.waitForFunction(()=>navigator.serviceWorker.controller);
   await p.click('#appearance');
   await p.click('#install summary');
-  await p.locator('#install p').filter({hasText:/已就绪/}).waitFor();
+  await p.locator('#offline-status').filter({hasText:/已就绪/}).waitFor();
   await p.keyboard.press('Escape');
   await p.fill('#question','不进入离线缓存的私密问题');
   await p.click('[data-action=quick]');
@@ -74,7 +74,7 @@ async function run(browser,url) {
   release='new';
   assert.equal(await update(p),'installed');
   assert.ok(await p.evaluate(async key=>caches.has(key),cached.key));
-  await p.waitForFunction(()=>document.querySelector('#install p')?.textContent.includes('新版本'));
+  await p.waitForFunction(()=>document.querySelector('#offline-status')?.textContent.includes('新版本'));
   await p.close();
   await context.setOffline(true);
   const second=await context.newPage();

@@ -64,41 +64,64 @@
       const favorites=[...stars].filter(k=>get(notes.starPrefix+k)==='1');
       return {version:1,records,favorites};
     }
+    // Inspection never reads browser storage. It is also available when the
+    // current journal is unreadable, full, or belongs to a different device.
+    function inspect(data) {
+      if(!validKeys(data) || Object.keys(data).some(k=>!['version','records','favorites'].includes(k)) ||
+         data.version!==1 || !Array.isArray(data.records) || data.records.length>20000 ||
+         !Array.isArray(data.favorites) || data.favorites.length>stars.size) throw Error(invalid);
+      const ids=new Set();
+      let oldest=null, newest=null, noteCount=0;
+      for(const item of data.records) {
+        if(!validKeys(item) || Object.keys(item).some(k=>!['date','code','note'].includes(k)) ||
+           !Number.isSafeInteger(item.date) || item.date<=0 || item.date>=8640000000000000 ||
+           typeof item.code!=='string' || !/^[6-9]{6}$/.test(item.code)) throw Error(invalid);
+        const id=item.date+'-'+item.code;
+        if(ids.has(id)) throw Error(invalid);
+        ids.add(id);
+        oldest=oldest===null?item.date:Math.min(oldest,item.date);
+        newest=newest===null?item.date:Math.max(newest,item.date);
+        if(Object.hasOwn(item,'note') && notes.hasContent(notes.validate(item.note))) noteCount++;
+      }
+      if(new Set(data.favorites).size!==data.favorites.length || data.favorites.some(k=>!stars.has(k))) throw Error(invalid);
+      return {records:ids.size,notes:noteCount,favorites:data.favorites.length,oldest,newest};
+    }
     function prepare(data) {
-      if(!validKeys(data)||data.version!==1||!Array.isArray(data.records)||data.records.length>20000||
-        !Array.isArray(data.favorites)||data.favorites.length>stars.size) throw Error(invalid);
-      const rows=[],extra=new Map(),seen=new Set();
+      const report=inspect(data);
+      const rows=[], extra=new Map(), differences=[], incoming=[];
       const existing=new Set(journal.list().map(item=>item.id));
-      let added=0,notesAdded=0,conflicts=0,starsAdded=0;
+      let notesAdded=0, starsAdded=0;
       for (const item of data.records) {
-        if(!validKeys(item)||!Number.isSafeInteger(item.date)||item.date<=0||item.date>=8640000000000000||
-          typeof item.code!=='string'||!/^[6-9]{6}$/.test(item.code)) throw Error(invalid);
         const {date,code}=item, id=date+'-'+code;
-        if(seen.has(id)) throw Error(invalid);
-        seen.add(id);
         rows.push({date,code});
-        if(!existing.has(id)) added++;
+        if(!existing.has(id)) incoming.push(id);
         if(!Object.hasOwn(item,'note')) continue;
         const note=notes.validate(item.note);
         if(!notes.hasContent(note)) continue;
-        const key=notes.notePrefix+id, current=notes.decode(get(key));
-        if(notes.hasContent(current)){
-          if(JSON.stringify(note)!==JSON.stringify(current)) conflicts++;
-        } else if(get(key)===null) {
-          extra.set(key,JSON.stringify(note));notesAdded++;
+        const key=notes.notePrefix+id, raw=get(key);
+        if(raw===null) {
+          extra.set(key,JSON.stringify(note));
+          notesAdded++;
+        } else {
+          const current=notes.decode(raw);
+          if(JSON.stringify(note)!==JSON.stringify(current)) differences.push({id,local:current,backup:note});
         }
       }
-      if(existing.size+added>20000) throw Error('合并后超过 20000 条卦记，未导入。');
-      for(const k of new Set(data.favorites)){
-        if(!stars.has(k)) throw Error(invalid);
+      if(existing.size+incoming.length>20000) throw Error('合并后超过 20000 条卦记，未导入。');
+      for(const k of data.favorites){
         const key=notes.starPrefix+k;
         if(get(key)===null){extra.set(key,'1');starsAdded++;}
       }
-      return {rows,extra,counts:{added,notesAdded,conflicts,starsAdded}};
+      const counts={added:incoming.length,notesAdded,conflicts:differences.length,starsAdded};
+      // Bind confirmation to the actual changes, including note contents. Two
+      // different pending merges can have identical counts.
+      const plan={report,counts,differences,incoming,additions:[...extra]};
+      return {rows,extra,plan};
     }
     function restore(data,preview) {
-      const {rows,extra,counts}=prepare(data);
-      if(JSON.stringify(counts)!==JSON.stringify(preview)) throw Error('本机数据已改变，请重新预览。');
+      const {rows,extra,plan}=prepare(data);
+      if(JSON.stringify(plan)!==JSON.stringify(preview)) throw Error('本机数据已改变，请重新预览。');
+      const {counts}=plan;
       const written=[];
       // Only create missing keys. Roll these back if the original journal import fails.
       try {
@@ -117,7 +140,7 @@
       }
       return counts;
     }
-    return {collect,preview:data=>prepare(data).counts,restore};
+    return {collect,inspect,preview:data=>prepare(data).plan,restore};
   }
   const api={create,seal,unseal,limit,available,unsupported};
   if(typeof module==='object' && module.exports) module.exports=api;

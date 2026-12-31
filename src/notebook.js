@@ -27,6 +27,10 @@
     if (text===null) return fields();
     try {return validate(JSON.parse(text));} catch {throw Error(invalid);}
   }
+  function markdown(name,code,{idea,tags,date,review},label=x=>x) {
+    const safe=v=>v.replace(/[\\<>&\[\]()*_#\x60!]/g,'\\$&');
+    return `# ${label(name)} · ${code}\n\n${label('标签')}　${safe(tags)}\n\n## ${label('当时的理解')}\n\n${safe(idea)}\n\n## ${label('复盘')} ${date}\n\n${safe(review)}\n`;
+  }
   function create(storage,journal) {
     function raw(id) {
       try{return storage.getItem(notePrefix+id);}
@@ -54,7 +58,7 @@
     }
     return {raw,note:id=>decode(raw(id)),save,remove};
   }
-  const api={create,validate,decode,hasContent,day,notePrefix,starPrefix};
+  const api={create,markdown,validate,decode,hasContent,day,notePrefix,starPrefix};
   if(typeof module==='object' && module.exports) module.exports=api;
   else root.YiNotebook=api;
 })(globalThis);

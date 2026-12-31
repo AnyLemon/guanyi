@@ -216,3 +216,17 @@ test('设备时间无效和 UTF-8 字节数超限均不会破坏原记录', t =>
   assert.equal(storage.writes, 0);
   assert.deepEqual(JSON.parse(records.exportText()), [first]);
 });
+
+test('普通 JSON 只在确认后写入，预览期间本机发生改动则要求重选',()=>{
+  const storage=store(JSON.stringify([first]));
+  const records=YiRecords.create(storage);
+  const plan=records.planImport(JSON.stringify([later,first,later]));
+  assert.equal(plan.oldest,first.date);
+  assert.equal(plan.newest,later.date);
+  assert.deepEqual([plan.total,plan.added,plan.skipped],[3,1,2]);
+  assert.equal(storage.writes,0);
+  storage.text=JSON.stringify([other]);
+  assert.throws(()=>plan.commit(),/其他页面/);
+  assert.equal(storage.writes,0);
+  assert.deepEqual(JSON.parse(records.exportText()),[other]);
+});

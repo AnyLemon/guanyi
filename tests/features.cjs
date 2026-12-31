@@ -39,9 +39,10 @@ const file = process.argv[2] || 'dist/index.html';
       for await (const chunk of await item.createReadStream()) buffers.push(chunk);
       return Buffer.concat(buffers).toString('utf8').replace(/^\uFEFF/, '');
     }
-    async function restore(text, notice) {
+    async function restore(text, notice, confirm=true) {
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click('import')]);
       await chooser.setFiles({name:'backup.json', mimeType:'application/json', buffer:Buffer.from(text)});
+      if(confirm)await el('#apply-json').click();
       await el('#notice').filter({hasText:notice}).waitFor();
     }
 
@@ -124,7 +125,7 @@ const file = process.argv[2] || 'dist/index.html';
     await restore(backup, /已导入 1 条，跳过 0 条/);
     assert.equal(await el('.record').count(),1);
     await restore(backup, /已导入 0 条，跳过 1 条/);
-    await restore('[{"code":"000000","date":123}]', /第 1 条/);
+    await restore('[{"code":"000000","date":123}]', /第 1 条/,false);
     assert.deepEqual(JSON.parse(await download('export','.json')), saved);
     await page.reload();
     await el('.record').waitFor();
